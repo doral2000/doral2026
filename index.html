@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#022c22">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="كمرك برو">
+    <title>كمرك برو | نظام إدارة التخليص الجمركي والحاويات</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Cairo & Tajawal for crisp Arabic typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        emerald: {
+                            850: '#043927',
+                            900: '#022c22',
+                            950: '#011c16',
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar & Smooth Touch Scrolling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #022c22;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #065f46;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #d97706;
+        }
+
+        body {
+            background-color: #011c16;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-card {
+            background: rgba(4, 44, 34, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(245, 158, 11, 0.15);
+        }
+
+        .glass-card-hover:hover {
+            border-color: rgba(245, 158, 11, 0.45);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 0 15px -3px rgba(245, 158, 11, 0.1);
+        }
+
+        /* Gold Gradient Text & Buttons */
+        .gold-gradient-bg {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+        .gold-gradient-bg:hover {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+        }
+
+        /* Print Styling for A4 & Thermal Receipts */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                font-size: 12pt;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .glass-card {
+                background: #ffffff !important;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                color: #000000 !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            th, td {
+                border: 1px solid #94a3b8 !important;
+                padding: 8px !important;
+                color: #000000 !important;
+            }
+            th {
+                background-color: #f1f5f9 !important;
+                font-weight: bold !important;
+            }
+            .text-emerald-400, .text-amber-400, .text-rose-400, .text-slate-300, .text-slate-400 {
+                color: #000000 !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-6 selection:bg-amber-500 selection:text-emerald-950">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed top-4 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-40 glass-card border-b border-amber-500/20 px-4 py-3 no-print">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl gold-gradient-bg flex items-center justify-center text-emerald-950 shadow-lg shadow-amber-500/20">
+                    <i class="fa-solid fa-ship text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg md:text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
+                        كمرك <span class="text-amber-400">برو</span>
+                        <span class="text-[10px] bg-emerald-800 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30">PWA</span>
+                    </h1>
+                    <p class="text-[11px] text-emerald-300/80 hidden sm:block">نظام إدارة التخليص الجمركي وحسابات الحاويات</p>
+                </div>
+            </div>
+
+            <!-- Desktop Navigation Tabs -->
+            <nav class="hidden md:flex items-center gap-2 bg-emerald-950/80 p-1.5 rounded-2xl border border-emerald-800">
+                <button onclick="switchTab('dashboard')" id="nav-desk-dashboard" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 bg-amber-500 text-emerald-950 shadow">
+                    <i class="fa-solid fa-chart-pie"></i> الرئيسية والسجل
+                </button>
+                <button onclick="switchTab('add')" id="nav-desk-add" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 text-emerald-200 hover:bg-emerald-900">
+                    <i class="fa-solid fa-plus-circle"></i> إضافة حاوية
+                </button>
+                <button onclick="switchTab('statement')" id="nav-desk-statement" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 text-emerald-200 hover:bg-emerald-900">
+                    <i class="fa-solid fa-file-invoice-dollar"></i> كشف حساب تاجر
+                </button>
+                <button onclick="switchTab('settings')" id="nav-desk-settings" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 text-emerald-200 hover:bg-emerald-900">
+                    <i class="fa-solid fa-database"></i> النسخ والتثبيت
+                </button>
+            </nav>
+
+            <!-- Quick Actions -->
+            <div class="flex items-center gap-2">
+                <button onclick="openInstallModal()" class="p-2.5 rounded-xl bg-emerald-900/90 hover:bg-emerald-800 text-amber-400 border border-amber-500/30 transition-all text-xs font-bold flex items-center gap-1.5" title="تثبيت التطبيق على الموبايل">
+                    <i class="fa-solid fa-mobile-screen-button text-base"></i>
+                    <span class="hidden sm:inline">تثبيت التطبيق</span>
+                </button>
+                <button onclick="switchTab('add')" class="md:hidden p-2.5 rounded-xl gold-gradient-bg text-emerald-950 font-bold shadow-md flex items-center gap-1 text-xs">
+                    <i class="fa-solid fa-plus"></i> جديد
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 pt-5 space-y-6">
+
+        <!-- ==================== TAB 1: DASHBOARD & RECORDS ==================== -->
+        <section id="tab-dashboard" class="space-y-6 animate-fadeIn">
+            
+            <!-- Currency & Quick Info Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 glass-card px-4 py-3 rounded-2xl no-print">
+                <div class="flex items-center gap-2 text-xs sm:text-sm text-emerald-200">
+                    <i class="fa-solid fa-calendar-day text-amber-400"></i>
+                    <span id="today-date-display">التاريخ: --</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="currency-selector" class="text-xs text-emerald-300">العملة:</label>
+                    <select id="currency-selector" onchange="changeCurrency(this.value)" class="bg-emerald-950 border border-emerald-700 text-amber-400 text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-amber-500">
+                        <option value="د.ع">دينار عراقي (د.ع)</option>
+                        <option value="$">دولار أمريكي ($)</option>
+                        <option value="ر.س">ريال سعودي (ر.س)</option>
+                        <option value="د.إ">درهم إماراتي (د.إ)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 4 KPI Summary Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 no-print">
+                <!-- Total Containers -->
+                <div class="glass-card glass-card-hover rounded-2xl p-4 sm:p-5 transition-all relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs sm:text-sm text-emerald-300 font-medium">إجمالي الحاويات</p>
+                            <h3 id="stat-containers" class="text-2xl sm:text-3xl font-extrabold text-white mt-1 font-mono">0</h3>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-800/80 border border-emerald-600/40 flex items-center justify-center text-emerald-300">
+                            <i class="fa-solid fa-boxes-stacked text-lg"></i>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-emerald-400/80 mt-2 flex items-center gap-1">
+                        <i class="fa-solid fa-layer-group"></i> <span id="stat-tx-count">0</span> معاملة مسجلة
+                    </p>
+                </div>
+
+                <!-- Total Customs + Clearance -->
+                <div class="glass-card glass-card-hover rounded-2xl p-4 sm:p-5 transition-all relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs sm:text-sm text-emerald-300 font-medium">إجمالي الكمرك والتخليص</p>
+                            <h3 id="stat-total" class="text-xl sm:text-2xl font-extrabold text-amber-400 mt-1 font-mono truncate">0</h3>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                            <i class="fa-solid fa-coins text-lg"></i>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-emerald-300/70 mt-2">
+                        كمرك: <span id="stat-customs-sub" class="font-mono text-white">0</span> | تخليص: <span id="stat-clearance-sub" class="font-mono text-white">0</span>
+                    </p>
+                </div>
+
+                <!-- Total Paid / Received -->
+                <div class="glass-card glass-card-hover rounded-2xl p-4 sm:p-5 transition-all relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs sm:text-sm text-emerald-300 font-medium">إجمالي المبالغ الواصلة</p>
+                            <h3 id="stat-received" class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-1 font-mono truncate">0</h3>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                            <i class="fa-solid fa-hand-holding-dollar text-lg"></i>
+                        </div>
+                    </div>
+                    <div class="w-full bg-emerald-950 h-1.5 rounded-full mt-3 overflow-hidden">
+                        <div id="collection-progress" class="bg-emerald-400 h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Total Remaining Debt -->
+                <div class="glass-card glass-card-hover rounded-2xl p-4 sm:p-5 transition-all relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs sm:text-sm text-emerald-300 font-medium">المتبقي بذمة التجار</p>
+                            <h3 id="stat-remaining" class="text-xl sm:text-2xl font-extrabold text-rose-400 mt-1 font-mono truncate">0</h3>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                            <i class="fa-solid fa-file-invoice text-lg"></i>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-rose-300/80 mt-2">
+                        <span id="stat-unpaid-count">0</span> معاملة غير مسددة بالكامل
+                    </p>
+                </div>
+            </div>
+
+            <!-- Search & Filter Controls -->
+            <div class="glass-card rounded-2xl p-4 space-y-3 no-print">
+                <div class="flex flex-col md:flex-row gap-3">
+                    <!-- Instant Search -->
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-400"></i>
+                        <input type="text" id="search-input" oninput="renderTransactions()" placeholder="بحث برقم الحاوية (مثل MSDU5174181)، اسم التاجر، أو التاريخ..." class="w-full bg-emerald-950/90 border border-emerald-700/80 rounded-xl pr-10 pl-4 py-2.5 text-sm text-white placeholder-emerald-500 focus:outline-none focus:border-amber-500 transition-colors">
+                    </div>
+
+                    <!-- Trader Filter -->
+                    <div class="w-full md:w-56">
+                        <select id="filter-trader" onchange="renderTransactions()" class="w-full bg-emerald-950/90 border border-emerald-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+                            <option value="ALL">جميع التجار / الشركات</option>
+                        </select>
+                    </div>
+
+                    <!-- Payment Status Filter -->
+                    <div class="w-full md:w-48">
+                        <select id="filter-status" onchange="renderTransactions()" class="w-full bg-emerald-950/90 border border-emerald-700/80 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+                            <option value="ALL">جميع الحالات</option>
+                            <option value="UNPAID">متبقي بذمته (آجل)</option>
+                            <option value="PAID">مدفوع بالكامل (خالص)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transactions List / Table -->
+            <div class="glass-card rounded-2xl overflow-hidden">
+                <div class="px-4 py-3.5 border-b border-emerald-800/80 flex items-center justify-between">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-amber-400"></i>
+                        سجل الحاويات والمعاملات الجمركية
+                    </h2>
+                    <span id="filtered-badge" class="text-xs bg-emerald-900 text-emerald-200 px-2.5 py-1 rounded-lg border border-emerald-700">0 سجل</span>
+                </div>
+
+                <!-- Desktop Table View -->
+                <div class="hidden lg:block overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="bg-emerald-950/90 text-emerald-300 text-xs uppercase border-b border-emerald-800">
+                                <th class="py-3.5 px-4">رقم الحاوية</th>
+                                <th class="py-3.5 px-4">التاجر / الشركة</th>
+                                <th class="py-3.5 px-4 text-center">العدد</th>
+                                <th class="py-3.5 px-4">الكمرك</th>
+                                <th class="py-3.5 px-4">التخليص</th>
+                                <th class="py-3.5 px-4">المجموع</th>
+                                <th class="py-3.5 px-4">الواصل</th>
+                                <th class="py-3.5 px-4">المتبقي</th>
+                                <th class="py-3.5 px-4">التاريخ</th>
+                                <th class="py-3.5 px-4 text-center">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-table-body" class="divide-y divide-emerald-800/50 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobile & Tablet Cards View -->
+                <div id="transactions-cards-body" class="lg:hidden divide-y divide-emerald-800/60">
+                    <!-- Populated by JS -->
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden py-14 px-4 text-center">
+                    <div class="w-16 h-16 rounded-2xl bg-emerald-900/70 border border-emerald-700/50 flex items-center justify-center text-amber-400 mx-auto mb-3">
+                        <i class="fa-solid fa-box-open text-2xl"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-white">لا توجد معاملات مطابقة</h3>
+                    <p class="text-xs text-emerald-400 mt-1 max-w-sm mx-auto">قم بإضافة أول حاوية أو معاملة تخليص جمركي للبدء في تتبع الحسابات وكشوفات التجار.</p>
+                    <button onclick="switchTab('add')" class="mt-4 px-5 py-2.5 rounded-xl gold-gradient-bg text-emerald-950 text-sm font-bold shadow-lg">
+                        <i class="fa-solid fa-plus ml-1"></i> إضافة معاملة جديدة
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: ADD / EDIT TRANSACTION ==================== -->
+        <section id="tab-add" class="hidden max-w-3xl mx-auto animate-fadeIn">
+            <div class="glass-card rounded-2xl p-5 sm:p-7 border border-amber-500/25">
+                <div class="flex items-center justify-between border-b border-emerald-800 pb-4 mb-5">
+                    <div>
+                        <h2 id="form-title" class="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-container-storage text-amber-400"></i>
+                            إضافة معاملة / حاوية جديدة
+                        </h2>
+                        <p class="text-xs text-emerald-300 mt-0.5">أدخل تفاصيل الحاوية ورسوم الكمرك والتخليص بدقة</p>
+                    </div>
+                    <button type="button" onclick="resetForm(); switchTab('dashboard')" class="text-xs text-emerald-400 hover:text-white bg-emerald-900/80 px-3 py-1.5 rounded-xl border border-emerald-700">
+                        إلغاء والعودة
+                    </button>
+                </div>
+
+                <form id="transaction-form" onsubmit="handleFormSubmit(event)" class="space-y-5">
+                    <input type="hidden" id="edit-id" value="">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Container Number -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5">
+                                رقم الحاوية (Container Number) <span class="text-rose-400">*</span>
+                            </label>
+                            <div class="relative">
+                                <i class="fa-solid fa-barcode absolute right-3.5 top-1/2 -translate-y-1/2 text-amber-400"></i>
+                                <input type="text" id="container-number" required placeholder="مثال: MSDU5174181" oninput="this.value = this.value.toUpperCase()" class="w-full bg-emerald-950 border border-emerald-700 rounded-xl pr-10 pl-3 py-3 text-sm font-mono font-bold text-white uppercase placeholder-emerald-600 focus:outline-none focus:border-amber-500">
+                            </div>
+                        </div>
+
+                        <!-- Trader Name with Datalist Autocomplete -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5">
+                                اسم التاجر / الشركة <span class="text-rose-400">*</span>
+                            </label>
+                            <div class="relative">
+                                <i class="fa-solid fa-user-tie absolute right-3.5 top-1/2 -translate-y-1/2 text-amber-400"></i>
+                                <input type="text" id="trader-name" list="traders-datalist" required placeholder="اكتب اسم التاجر أو اختر من القائمة" class="w-full bg-emerald-950 border border-emerald-700 rounded-xl pr-10 pl-3 py-3 text-sm font-bold text-white placeholder-emerald-600 focus:outline-none focus:border-amber-500">
+                                <datalist id="traders-datalist"></datalist>
+                            </div>
+                        </div>
+
+                        <!-- Container Count -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5">
+                                عدد الحاويات <span class="text-rose-400">*</span>
+                            </label>
+                            <input type="number" id="container-count" min="1" step="1" value="1" required oninput="calculateFormTotals()" class="w-full bg-emerald-950 border border-emerald-700 rounded-xl px-4 py-3 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        <!-- Calculation Mode -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5">
+                                طريقة احتساب المبالغ المدخلة
+                            </label>
+                            <select id="calc-mode" onchange="calculateFormTotals()" class="w-full bg-emerald-950 border border-emerald-700 rounded-xl px-3.5 py-3 text-sm text-amber-300 font-semibold focus:outline-none focus:border-amber-500">
+                                <option value="total">المبلغ الإجمالي للمعاملة كاملة</option>
+                                <option value="per_container">سعر الحاوية الواحدة (يُضرب × العدد)</option>
+                            </select>
+                        </div>
+
+                        <!-- Customs Fee -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5">
+                                مبلغ الكمرك (الرسوم الجمركية) <span class="text-rose-400">*</span>
+                            </label>
+                            <input type="number" id="customs-fee" min="0" step="any" required placeholder="0" oninput="calculateFormTotals()" class="w-full bg-emerald-950 border border-emerald-700 rounded-xl px-4 py-3 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        <!-- Clearance Fee -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5">
+                                مبلغ التخليص (أتعاب ومصاريف) <span class="text-rose-400">*</span>
+                            </label>
+                            <input type="number" id="clearance-fee" min="0" step="any" required placeholder="0" oninput="calculateFormTotals()" class="w-full bg-emerald-950 border border-emerald-700 rounded-xl px-4 py-3 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        <!-- Received Amount -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5 flex justify-between">
+                                <span>المبلغ الواصل / المدفوع</span>
+                                <button type="button" onclick="fillFullReceived()" class="text-[11px] text-amber-400 hover:underline">تسديد كامل المبلغ</button>
+                            </label>
+                            <input type="number" id="received-amount" min="0" step="any" value="0" oninput="calculateFormTotals()" class="w-full bg-emerald-950 border border-emerald-700 rounded-xl px-4 py-3 text-sm font-mono font-bold text-emerald-400 focus:outline-none focus:border-amber-500">
+                        </div>
+
+                        <!-- Statement Date -->
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1.5">
+                                تاريخ الكشف / المعاملة <span class="text-rose-400">*</span>
+                            </label>
+                            <input type="date" id="statement-date" required class="w-full bg-emerald-950 border border-emerald-700 rounded-xl px-4 py-3 text-sm font-mono text-white focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <!-- Auto-Calculated Live Summary Box -->
+                    <div class="bg-emerald-950/90 border border-amber-500/30 rounded-2xl p-4 grid grid-cols-2 gap-4">
+                        <div class="border-l border-emerald-800 pl-3">
+                            <span class="text-xs text-emerald-300 block">المجموع الكلي المستحق</span>
+                            <span id="preview-total" class="text-xl sm:text-2xl font-extrabold text-amber-400 font-mono">0</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-emerald-300 block">المبلغ المتبقي بذمة التاجر</span>
+                            <span id="preview-remaining" class="text-xl sm:text-2xl font-extrabold text-rose-400 font-mono">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-200 mb-1.5">ملاحظات إضافية (اختياري)</label>
+                        <textarea id="notes" rows="2" placeholder="رقم البيان الجمركي، نوع البضاعة، اسم المنفذ أو الميناء، رقم الإيصال..." class="w-full bg-emerald-950 border border-emerald-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-emerald-600 focus:outline-none focus:border-amber-500"></textarea>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="pt-2 flex flex-col sm:flex-row gap-3">
+                        <button type="submit" class="flex-1 py-3.5 px-6 rounded-xl gold-gradient-bg text-emerald-950 font-extrabold text-base shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition-transform active:scale-[0.99]">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span id="submit-btn-text">حفظ المعاملة في السجل</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: TRADER STATEMENT ==================== -->
+        <section id="tab-statement" class="hidden space-y-5 animate-fadeIn">
+            
+            <!-- Trader Selector & Action Buttons -->
+            <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 no-print">
+                <div class="flex-1">
+                    <label class="block text-xs font-bold text-emerald-300 mb-1.5">اختر التاجر لعرض كشف الحساب التفصيلي:</label>
+                    <select id="statement-trader-select" onchange="renderTraderStatement()" class="w-full bg-emerald-950 border border-amber-500/40 rounded-xl px-4 py-3 text-sm font-bold text-white focus:outline-none focus:border-amber-500">
+                        <option value="">-- اختر اسم التاجر / الشركة --</option>
+                    </select>
+                </div>
+
+                <div id="statement-actions" class="hidden flex flex-wrap items-center gap-2.5 pt-2 md:pt-5">
+                    <button onclick="shareStatementWhatsApp()" class="flex-1 sm:flex-none px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all">
+                        <i class="fa-brands fa-whatsapp text-lg"></i> مشاركة عبر واتساب
+                    </button>
+                    <button onclick="window.print()" class="flex-1 sm:flex-none px-4 py-3 rounded-xl gold-gradient-bg text-emerald-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all">
+                        <i class="fa-solid fa-print text-base"></i> طباعة / حفظ PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Printable Statement Document -->
+            <div id="statement-document" class="hidden glass-card rounded-2xl p-5 sm:p-8 space-y-6">
+                
+                <!-- Statement Header -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-amber-500/40 pb-5 gap-4">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-ship text-amber-400 text-2xl"></i>
+                            <h2 class="text-2xl font-extrabold text-white">كشف حساب تخليص جمركي وحاويات</h2>
+                        </div>
+                        <p class="text-xs text-emerald-300 mt-1">مكتب التخليص الجمركي والنقل البحري</p>
+                    </div>
+                    <div class="text-right sm:text-left bg-emerald-950/80 px-4 py-2.5 rounded-xl border border-emerald-800">
+                        <p class="text-xs text-emerald-300">السيد / شركة:</p>
+                        <p id="stmt-trader-title" class="text-lg font-extrabold text-amber-400">--</p>
+                        <p class="text-[11px] text-emerald-400 mt-0.5">تاريخ الإصدار: <span id="stmt-issue-date" class="font-mono"></span></p>
+                    </div>
+                </div>
+
+                <!-- Statement Summary Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-emerald-950/70 p-3.5 rounded-xl border border-emerald-800">
+                        <span class="text-xs text-emerald-300 block">عدد الحاويات الكلي</span>
+                        <span id="stmt-containers-count" class="text-xl font-extrabold text-white font-mono">0</span>
+                    </div>
+                    <div class="bg-emerald-950/70 p-3.5 rounded-xl border border-emerald-800">
+                        <span class="text-xs text-emerald-300 block">إجمالي المستحقات</span>
+                        <span id="stmt-total-amount" class="text-xl font-extrabold text-amber-400 font-mono">0</span>
+                    </div>
+                    <div class="bg-emerald-950/70 p-3.5 rounded-xl border border-emerald-800">
+                        <span class="text-xs text-emerald-300 block">إجمالي المبالغ الواصلة</span>
+                        <span id="stmt-received-amount" class="text-xl font-extrabold text-emerald-400 font-mono">0</span>
+                    </div>
+                    <div class="bg-emerald-950/70 p-3.5 rounded-xl border border-rose-500/40">
+                        <span class="text-xs text-rose-300 block">الرصيد المتبقي بذمته</span>
+                        <span id="stmt-remaining-amount" class="text-xl font-extrabold text-rose-400 font-mono">0</span>
+                    </div>
+                </div>
+
+                <!-- Statement Details Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-emerald-950 text-amber-400 border-b border-emerald-700 text-xs">
+                                <th class="py-3 px-3">#</th>
+                                <th class="py-3 px-3">التاريخ</th>
+                                <th class="py-3 px-3">رقم الحاوية</th>
+                                <th class="py-3 px-3 text-center">العدد</th>
+                                <th class="py-3 px-3">الكمرك</th>
+                                <th class="py-3 px-3">التخليص</th>
+                                <th class="py-3 px-3">المجموع</th>
+                                <th class="py-3 px-3">الواصل</th>
+                                <th class="py-3 px-3">المتبقي</th>
+                                <th class="py-3 px-3">ملاحظات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stmt-table-body" class="divide-y divide-emerald-800/60">
+                            <!-- Populated by JS -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-emerald-950/90 font-extrabold text-white border-t-2 border-amber-500/50">
+                                <td colspan="3" class="py-3.5 px-3 text-amber-400">الإجمالي النهائي</td>
+                                <td id="stmt-foot-count" class="py-3.5 px-3 text-center font-mono">0</td>
+                                <td id="stmt-foot-customs" class="py-3.5 px-3 font-mono">0</td>
+                                <td id="stmt-foot-clearance" class="py-3.5 px-3 font-mono">0</td>
+                                <td id="stmt-foot-total" class="py-3.5 px-3 text-amber-400 font-mono">0</td>
+                                <td id="stmt-foot-received" class="py-3.5 px-3 text-emerald-400 font-mono">0</td>
+                                <td id="stmt-foot-remaining" class="py-3.5 px-3 text-rose-400 font-mono">0</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Print Footer -->
+                <div class="hidden print-only pt-8 mt-8 border-t border-slate-300 flex justify-between text-xs">
+                    <div>توقيع المحاسب / المخلص الجمركي: ..........................</div>
+                    <div>توقيع وختم التاجر: ..........................</div>
+                </div>
+            </div>
+
+            <!-- Empty Prompt for Statement -->
+            <div id="statement-placeholder" class="glass-card rounded-2xl py-16 px-4 text-center no-print">
+                <i class="fa-solid fa-file-invoice-dollar text-4xl text-amber-400/70 mb-3"></i>
+                <h3 class="text-base font-bold text-white">كشوفات حسابات التجار</h3>
+                <p class="text-xs text-emerald-300 mt-1">اختر اسم التاجر من القائمة أعلاه لعرض جميع حاوياته ومستحقاته ومشاركتها عبر واتساب أو طباعتها.</p>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: BACKUP & PWA SETTINGS ==================== -->
+        <section id="tab-settings" class="hidden max-w-3xl mx-auto space-y-5 animate-fadeIn">
+            
+            <!-- Backup & Restore Card -->
+            <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <div class="flex items-center gap-3 border-b border-emerald-800 pb-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                        <i class="fa-solid fa-shield-halved text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-white">النسخ الاحتياطي وتصدير البيانات</h3>
+                        <p class="text-xs text-emerald-300">حافظ على نسخة احتياطية من حساباتك على هاتفك أو Google Drive</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    <button onclick="exportJSON()" class="p-4 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 flex flex-col items-center text-center gap-2 transition-all">
+                        <i class="fa-solid fa-download text-2xl text-amber-400"></i>
+                        <span class="text-sm font-bold text-white">تصدير نسخة كاملة (JSON)</span>
+                        <span class="text-[11px] text-emerald-400">للاستعادة الكاملة لاحقاً</span>
+                    </button>
+
+                    <button onclick="exportCSV()" class="p-4 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 flex flex-col items-center text-center gap-2 transition-all">
+                        <i class="fa-solid fa-file-excel text-2xl text-emerald-400"></i>
+                        <span class="text-sm font-bold text-white">تصدير جدول إكسل (CSV)</span>
+                        <span class="text-[11px] text-emerald-400">لفتح السجل في Excel</span>
+                    </button>
+
+                    <label class="p-4 rounded-xl bg-emerald-950 hover:bg-emerald-900 border border-amber-500/40 flex flex-col items-center text-center gap-2 cursor-pointer transition-all">
+                        <i class="fa-solid fa-upload text-2xl text-sky-400"></i>
+                        <span class="text-sm font-bold text-white">استيراد نسخة (JSON)</span>
+                        <span class="text-[11px] text-emerald-400">استرجاع بيانات سابقة</span>
+                        <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Mobile PWA Installation Guide -->
+            <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <div class="flex items-center gap-3 border-b border-emerald-800 pb-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                        <i class="fa-solid fa-mobile-screen text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-white">تثبيت النظام كتطبيق على الموبايل (بدون إنترنت)</h3>
+                        <p class="text-xs text-emerald-300">يعمل التطبيق بكفاءة عالية حتى في المنافذ الحدودية ضعيفة الشبكة</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div class="bg-emerald-950/80 p-4 rounded-xl border border-emerald-800 space-y-2">
+                        <h4 class="font-bold text-amber-400 text-sm flex items-center gap-2">
+                            <i class="fa-brands fa-android text-lg"></i> هواتف أندرويد (Chrome)
+                        </h4>
+                        <ol class="list-decimal list-inside space-y-1.5 text-emerald-200 leading-relaxed">
+                            <li>افتح التطبيق في متصفح <strong>Google Chrome</strong>.</li>
+                            <li>اضغط على زر القائمة <strong>(⋮)</strong> في أعلى المتصفح.</li>
+                            <li>اختر <strong>"الإضافة إلى الشاشة الرئيسية"</strong> أو <strong>"تثبيت التطبيق"</strong>.</li>
+                            <li>ستظهر أيقونة <strong>كمرك برو</strong> بجانب تطبيقات هاتفك.</li>
+                        </ol>
+                    </div>
+
+                    <div class="bg-emerald-950/80 p-4 rounded-xl border border-emerald-800 space-y-2">
+                        <h4 class="font-bold text-amber-400 text-sm flex items-center gap-2">
+                            <i class="fa-brands fa-apple text-lg"></i> هواتف آيفون (Safari)
+                        </h4>
+                        <ol class="list-decimal list-inside space-y-1.5 text-emerald-200 leading-relaxed">
+                            <li>افتح التطبيق في متصفح <strong>Safari</strong>.</li>
+                            <li>اضغط على زر المشاركة <strong>(Share <i class="fa-solid fa-arrow-up-from-bracket"></i>)</strong> في الأسفل.</li>
+                            <li>مرر للأسفل واختر <strong>"إضافة إلى الصفحة الرئيسية" (Add to Home Screen)</strong>.</li>
+                            <li>اضغط على <strong>إضافة (Add)</strong> في الزاوية العلوية.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <div id="pwa-install-banner" class="hidden pt-2">
+                    <button id="pwa-install-btn" class="w-full py-3 rounded-xl gold-gradient-bg text-emerald-950 font-extrabold text-sm shadow-lg">
+                        <i class="fa-solid fa-download ml-1"></i> تثبيت التطبيق الآن بضغطة واحدة
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sample Data / Reset Zone -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 border border-rose-500/20">
+                <div>
+                    <h4 class="text-sm font-bold text-white">إدارة البيانات التجريبية</h4>
+                    <p class="text-xs text-emerald-400">يمكنك إضافة بيانات تجريبية للمعاينة أو تصفير السجل بالكامل.</p>
+                </div>
+                <div class="flex gap-2 w-full sm:w-auto">
+                    <button onclick="loadSampleData()" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-xs font-bold text-white">
+                        إضافة بيانات تجريبية
+                    </button>
+                    <button onclick="openConfirmClearModal()" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-700 text-xs font-bold text-rose-300">
+                        مسح جميع البيانات
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Mobile Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-card border-t border-amber-500/25 px-2 py-2 flex justify-around items-center no-print">
+        <button onclick="switchTab('dashboard')" id="nav-mob-dashboard" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-amber-400 font-bold text-[11px]">
+            <i class="fa-solid fa-chart-pie text-lg"></i>
+            <span>الرئيسية</span>
+        </button>
+        <button onclick="switchTab('add')" id="nav-mob-add" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-emerald-300 font-bold text-[11px]">
+            <i class="fa-solid fa-circle-plus text-lg"></i>
+            <span>إضافة حاوية</span>
+        </button>
+        <button onclick="switchTab('statement')" id="nav-mob-statement" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-emerald-300 font-bold text-[11px]">
+            <i class="fa-solid fa-file-invoice-dollar text-lg"></i>
+            <span>كشف تاجر</span>
+        </button>
+        <button onclick="switchTab('settings')" id="nav-mob-settings" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-emerald-300 font-bold text-[11px]">
+            <i class="fa-solid fa-database text-lg"></i>
+            <span>النسخ والتثبيت</span>
+        </button>
+    </nav>
+
+    <!-- ==================== MODAL 1: ADD PARTIAL PAYMENT ==================== -->
+    <div id="payment-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="glass-card rounded-2xl max-w-md w-full p-5 sm:p-6 border border-amber-500/40 space-y-4">
+            <div class="flex justify-between items-center border-b border-emerald-800 pb-3">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-money-bill-wave text-emerald-400"></i>
+                    تسديد دفعة مالية للحاوية
+                </h3>
+                <button onclick="closeModal('payment-modal')" class="text-emerald-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            
+            <div class="bg-emerald-950/90 p-3.5 rounded-xl border border-emerald-800 space-y-1 text-xs">
+                <div class="flex justify-between">
+                    <span class="text-emerald-300">رقم الحاوية:</span>
+                    <span id="pay-modal-container" class="font-mono font-bold text-white">--</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-emerald-300">التاجر:</span>
+                    <span id="pay-modal-trader" class="font-bold text-amber-400">--</span>
+                </div>
+                <div class="flex justify-between pt-1 border-t border-emerald-800/80">
+                    <span class="text-rose-300">المبلغ المتبقي حالياً:</span>
+                    <span id="pay-modal-remaining" class="font-mono font-extrabold text-rose-400 text-sm">0</span>
+                </div>
+            </div>
+
+            <form onsubmit="submitPaymentModal(event)" class="space-y-4">
+                <input type="hidden" id="pay-modal-id">
+                <div>
+                    <label class="block text-xs font-bold text-emerald-200 mb-1.5 flex justify-between">
+                        <span>مبلغ الدفعة الجديدة</span>
+                        <button type="button" onclick="setFullModalPayment()" class="text-amber-400 hover:underline">تسديد المتبقي بالكامل</button>
+                    </label>
+                    <input type="number" id="pay-modal-amount" step="any" min="0.01" required class="w-full bg-emerald-950 border border-emerald-600 rounded-xl px-4 py-3 text-base font-mono font-bold text-emerald-400 focus:outline-none focus:border-amber-500">
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 py-3 rounded-xl gold-gradient-bg text-emerald-950 font-extrabold text-sm">تأكيد الدفعة</button>
+                    <button type="button" onclick="closeModal('payment-modal')" class="px-4 py-3 rounded-xl bg-emerald-900 text-emerald-200 text-sm font-bold">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 2: CONFIRM DELETE / CLEAR ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="glass-card rounded-2xl max-w-sm w-full p-5 border border-rose-500/40 space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
+                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+            </div>
+            <h3 id="confirm-title" class="text-base font-extrabold text-white">تأكيد الحذف</h3>
+            <p id="confirm-message" class="text-xs text-emerald-200 leading-relaxed">هل أنت متأكد من رغبتك في حذف هذا السجل؟ لا يمكن التراجع عن هذه الخطوة.</p>
+            <div class="flex gap-2 pt-2">
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">نعم، احذف</button>
+                <button onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 rounded-xl bg-emerald-900 text-emerald-200 font-bold text-sm">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+    <script>
+        // --- 1. STATE & STORAGE CONFIGURATION ---
+        const STORAGE_KEY = 'kumruk_pro_transactions_v1';
+        const CURRENCY_KEY = 'kumruk_pro_currency_v1';
+
+        let transactions = [];
+        let currentCurrency = 'د.ع';
+        let deferredPrompt = null;
+
+        // --- 2. DYNAMIC PWA MANIFEST & SERVICE WORKER SETUP ---
+        function initPWA() {
+            // Generate SVG App Icon dynamically as Data URI for Manifest
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#022c22"/><path d="M96 320h320l-32 80H128l-32-80zm48-144h224v112H144V176zm64-64h96v48h-96v-48z" fill="#f59e0b"/></svg>`;
+            const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+
+            const manifest = {
+                name: 'كمرك برو - إدارة التخليص والحاويات',
+                short_name: 'كمرك برو',
+                description: 'نظام متكامل لإدارة حسابات الكمرك والتخليص الجمركي والحاويات',
+                start_url: window.location.href,
+                display: 'standalone',
+                background_color: '#011c16',
+                theme_color: '#022c22',
+                dir: 'rtl',
+                lang: 'ar',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            const manifestURL = URL.createObjectURL(manifestBlob);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestURL;
+            document.head.appendChild(link);
+
+            // Listen for Chrome/Android native install prompt
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                const banner = document.getElementById('pwa-install-banner');
+                if (banner) banner.classList.remove('hidden');
+            });
+
+            const installBtn = document.getElementById('pwa-install-btn');
+            if (installBtn) {
+                installBtn.addEventListener('click', async () => {
+                    if (deferredPrompt) {
+                        deferredPrompt.prompt();
+                        const { outcome } = await deferredPrompt.userChoice;
+                        if (outcome === 'accepted') {
+                            showToast('تم تثبيت التطبيق على جهازك بنجاح!', 'success');
+                        }
+                        deferredPrompt = null;
+                    }
+                });
+            }
+        }
+
+        // --- 3. INITIALIZATION ---
+        window.onload = function () {
+            initPWA();
+            loadData();
+            setTodayDate();
+            updateAllUI();
+        };
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                const savedCurrency = localStorage.getItem(CURRENCY_KEY);
+                if (savedCurrency) {
+                    currentCurrency = savedCurrency;
+                    document.getElementById('currency-selector').value = currentCurrency;
+                }
+                if (saved) {
+                    transactions = JSON.parse(saved);
+                } else {
+                    // Initialize with 2 helpful realistic examples on first launch so user immediately sees how it works
+                    transactions = [
+                        {
+                            id: 'tx_' + Date.now() + '_1',
+                            containerNumber: 'MSDU5174181',
+                            traderName: 'شركة الرافدين للتجارة العامة',
+                            containerCount: 1,
+                            customsFee: 1250000,
+                            clearanceFee: 350000,
+                            totalAmount: 1600000,
+                            receivedAmount: 1000000,
+                            remainingAmount: 600000,
+                            statementDate: new Date().toISOString().split('T')[0],
+                            notes: 'ميناء أم قصر الشمالي - مواد غذائية'
+                        },
+                        {
+                            id: 'tx_' + Date.now() + '_2',
+                            containerNumber: 'CMAU8942310',
+                            traderName: 'مؤسسة النور للاستيراد',
+                            containerCount: 2,
+                            customsFee: 2400000,
+                            clearanceFee: 600000,
+                            totalAmount: 3000000,
+                            receivedAmount: 3000000,
+                            remainingAmount: 0,
+                            statementDate: new Date().toISOString().split('T')[0],
+                            notes: 'تم التسديد نقداً بموجب وصل 402'
+                        }
+                    ];
+                    saveData();
+                }
+            } catch (e) {
+                console.error('Error loading storage:', e);
+                transactions = [];
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            } catch (e) {
+                showToast('حدث خطأ أثناء حفظ البيانات في ذاكرة الهاتف', 'error');
+            }
+        }
+
+        function changeCurrency(val) {
+            currentCurrency = val;
+            localStorage.setItem(CURRENCY_KEY, val);
+            updateAllUI();
+            showToast(`تم تغيير العملة إلى (${val})`, 'info');
+        }
+
+        function setTodayDate() {
+            const today = new Date();
+            const isoDate = today.toISOString().split('T')[0];
+            document.getElementById('statement-date').value = isoDate;
+            
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('today-date-display').textContent = today.toLocaleDateString('ar-IQ', options);
+        }
+
+        // --- 4. FORMATTING HELPERS ---
+        function formatMoney(num) {
+            const val = Number(num) || 0;
+            return val.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + currentCurrency;
+        }
+
+        function formatNumber(num) {
+            const val = Number(num) || 0;
+            return val.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        }
+
+        // --- 5. NAVIGATION & TABS ---
+        function switchTab(tabName) {
+            const tabs = ['dashboard', 'add', 'statement', 'settings'];
+            tabs.forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                
+                // Desktop buttons
+                const deskBtn = document.getElementById(`nav-desk-${t}`);
+                if (deskBtn) {
+                    deskBtn.className = 'nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 text-emerald-200 hover:bg-emerald-900';
+                }
+                
+                // Mobile buttons
+                const mobBtn = document.getElementById(`nav-mob-${t}`);
+                if (mobBtn) {
+                    mobBtn.className = 'mob-nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-emerald-300 font-bold text-[11px]';
+                }
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            const activeDesk = document.getElementById(`nav-desk-${tabName}`);
+            if (activeDesk) {
+                activeDesk.className = 'nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 bg-amber-500 text-emerald-950 shadow';
+            }
+
+            const activeMob = document.getElementById(`nav-mob-${tabName}`);
+            if (activeMob) {
+                activeMob.className = 'mob-nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-amber-400 font-bold text-[11px]';
+            }
+
+            if (tabName === 'statement') {
+                populateTradersDropdowns();
+                renderTraderStatement();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openInstallModal() {
+            switchTab('settings');
+            showToast('اتبع التعليمات أدناه لتثبيت التطبيق على شاشة هاتفك', 'info');
+        }
+
+        // --- 6. FORM CALCULATIONS & CRUD ---
+        function calculateFormTotals() {
+            const count = Math.max(1, parseInt(document.getElementById('container-count').value) || 1);
+            const mode = document.getElementById('calc-mode').value;
+            const rawCustoms = parseFloat(document.getElementById('customs-fee').value) || 0;
+            const rawClearance = parseFloat(document.getElementById('clearance-fee').value) || 0;
+            const received = parseFloat(document.getElementById('received-amount').value) || 0;
+
+            const multiplier = (mode === 'per_container') ? count : 1;
+            const customsTotal = rawCustoms * multiplier;
+            const clearanceTotal = rawClearance * multiplier;
+            const total = customsTotal + clearanceTotal;
+            const remaining = Math.max(0, total - received);
+
+            document.getElementById('preview-total').textContent = formatMoney(total);
+            const remEl = document.getElementById('preview-remaining');
+            remEl.textContent = formatMoney(remaining);
+            remEl.className = remaining > 0 
+                ? 'text-xl sm:text-2xl font-extrabold text-rose-400 font-mono' 
+                : 'text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono';
+
+            return { count, customsTotal, clearanceTotal, total, received, remaining };
+        }
+
+        function fillFullReceived() {
+            const { total } = calculateFormTotals();
+            document.getElementById('received-amount').value = total;
+            calculateFormTotals();
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-id').value;
+            const containerNumber = document.getElementById('container-number').value.trim().toUpperCase();
+            const traderName = document.getElementById('trader-name').value.trim();
+            const statementDate = document.getElementById('statement-date').value;
+            const notes = document.getElementById('notes').value.trim();
+
+            const { count, customsTotal, clearanceTotal, total, received, remaining } = calculateFormTotals();
+
+            if (!containerNumber || !traderName) {
+                showToast('يرجى إدخال رقم الحاوية واسم التاجر', 'error');
+                return;
+            }
+
+            if (editId) {
+                // Update existing
+                const index = transactions.findIndex(t => t.id === editId);
+                if (index !== -1) {
+                    transactions[index] = {
+                        ...transactions[index],
+                        containerNumber,
+                        traderName,
+                        containerCount: count,
+                        customsFee: customsTotal,
+                        clearanceFee: clearanceTotal,
+                        totalAmount: total,
+                        receivedAmount: received,
+                        remainingAmount: remaining,
+                        statementDate,
+                        notes
+                    };
+                    showToast('تم تحديث بيانات الحاوية بنجاح', 'success');
+                }
+            } else {
+                // Create new
+                const newTx = {
+                    id: 'tx_' + Date.now(),
+                    containerNumber,
+                    traderName,
+                    containerCount: count,
+                    customsFee: customsTotal,
+                    clearanceFee: clearanceTotal,
+                    totalAmount: total,
+                    receivedAmount: received,
+                    remainingAmount: remaining,
+                    statementDate,
+                    notes
+                };
+                transactions.unshift(newTx);
+                showToast(`تمت إضافة الحاوية (${containerNumber}) بنجاح`, 'success');
+            }
+
+            saveData();
+            resetForm();
+            updateAllUI();
+            switchTab('dashboard');
+        }
+
+        function editTransaction(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('edit-id').value = tx.id;
+            document.getElementById('container-number').value = tx.containerNumber;
+            document.getElementById('trader-name').value = tx.traderName;
+            document.getElementById('container-count').value = tx.containerCount;
+            document.getElementById('calc-mode').value = 'total';
+            document.getElementById('customs-fee').value = tx.customsFee;
+            document.getElementById('clearance-fee').value = tx.clearanceFee;
+            document.getElementById('received-amount').value = tx.receivedAmount;
+            document.getElementById('statement-date').value = tx.statementDate;
+            document.getElementById('notes').value = tx.notes || '';
+
+            document.getElementById('form-title').innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-400"></i> تعديل بيانات الحاوية (${tx.containerNumber})`;
+            document.getElementById('submit-btn-text').textContent = 'حفظ التعديلات';
+
+            calculateFormTotals();
+            switchTab('add');
+        }
+
+        function resetForm() {
+            document.getElementById('transaction-form').reset();
+            document.getElementById('edit-id').value = '';
+            document.getElementById('container-count').value = 1;
+            document.getElementById('received-amount').value = 0;
+            setTodayDate();
+            document.getElementById('form-title').innerHTML = `<i class="fa-solid fa-container-storage text-amber-400"></i> إضافة معاملة / حاوية جديدة`;
+            document.getElementById('submit-btn-text').textContent = 'حفظ المعاملة في السجل';
+            calculateFormTotals();
+        }
+
+        // --- 7. QUICK PAYMENT MODAL ---
+        let activePaymentTx = null;
+
+        function openPaymentModal(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx || tx.remainingAmount <= 0) return;
+
+            activePaymentTx = tx;
+            document.getElementById('pay-modal-id').value = tx.id;
+            document.getElementById('pay-modal-container').textContent = tx.containerNumber;
+            document.getElementById('pay-modal-trader').textContent = tx.traderName;
+            document.getElementById('pay-modal-remaining').textContent = formatMoney(tx.remainingAmount);
+            document.getElementById('pay-modal-amount').value = '';
+            document.getElementById('pay-modal-amount').max = tx.remainingAmount;
+
+            document.getElementById('payment-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pay-modal-amount').focus(), 100);
+        }
+
+        function setFullModalPayment() {
+            if (activePaymentTx) {
+                document.getElementById('pay-modal-amount').value = activePaymentTx.remainingAmount;
+            }
+        }
+
+        function submitPaymentModal(e) {
+            e.preventDefault();
+            if (!activePaymentTx) return;
+
+            const addAmount = parseFloat(document.getElementById('pay-modal-amount').value) || 0;
+            if (addAmount <= 0) {
+                showToast('يرجى إدخال مبلغ صحيح أكبر من صفر', 'error');
+                return;
+            }
+
+            const idx = transactions.findIndex(t => t.id === activePaymentTx.id);
+            if (idx !== -1) {
+                transactions[idx].receivedAmount += addAmount;
+                transactions[idx].remainingAmount = Math.max(0, transactions[idx].totalAmount - transactions[idx].receivedAmount);
+                saveData();
+                updateAllUI();
+                showToast(`تم تسجيل دفعة بمبلغ ${formatMoney(addAmount)}`, 'success');
+            }
+            closeModal('payment-modal');
+        }
+
+        // --- 8. DELETE CONFIRMATION ---
+        function confirmDeleteTx(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('confirm-title').textContent = `حذف الحاوية ${tx.containerNumber}`;
+            document.getElementById('confirm-message').textContent = `هل أنت متأكد من حذف معاملة التاجر "${tx.traderName}" بمبلغ ${formatMoney(tx.totalAmount)}؟`;
+            
+            const yesBtn = document.getElementById('confirm-yes-btn');
+            yesBtn.onclick = () => {
+                transactions = transactions.filter(t => t.id !== id);
+                saveData();
+                updateAllUI();
+                closeModal('confirm-modal');
+                showToast('تم حذف المعاملة من السجل', 'info');
+            };
+
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function openConfirmClearModal() {
+            document.getElementById('confirm-title').textContent = 'مسح جميع البيانات بالكامل';
+            document.getElementById('confirm-message').textContent = 'تحذير: سيتم حذف جميع الحاويات وحسابات التجار نهائياً. يُنصح بتصدير نسخة احتياطية أولاً.';
+            
+            const yesBtn = document.getElementById('confirm-yes-btn');
+            yesBtn.onclick = () => {
+                transactions = [];
+                saveData();
+                updateAllUI();
+                closeModal('confirm-modal');
+                showToast('تم تصفير قاعدة البيانات بالكامل', 'info');
+            };
+
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // --- 9. DASHBOARD & TABLE RENDERING ---
+        function updateAllUI() {
+            updateDashboardStats();
+            populateTradersDropdowns();
+            renderTransactions();
+            if (!document.getElementById('tab-statement').classList.contains('hidden')) {
+                renderTraderStatement();
+            }
+        }
+
+        function updateDashboardStats() {
+            let totalContainers = 0;
+            let totalCustoms = 0;
+            let totalClearance = 0;
+            let grandTotal = 0;
+            let totalReceived = 0;
+            let totalRemaining = 0;
+            let unpaidCount = 0;
+
+            transactions.forEach(tx => {
+                totalContainers += Number(tx.containerCount) || 1;
+                totalCustoms += Number(tx.customsFee) || 0;
+                totalClearance += Number(tx.clearanceFee) || 0;
+                grandTotal += Number(tx.totalAmount) || 0;
+                totalReceived += Number(tx.receivedAmount) || 0;
+                totalRemaining += Number(tx.remainingAmount) || 0;
+                if ((Number(tx.remainingAmount) || 0) > 0) unpaidCount++;
+            });
+
+            document.getElementById('stat-containers').textContent = formatNumber(totalContainers);
+            document.getElementById('stat-tx-count').textContent = transactions.length;
+            document.getElementById('stat-total').textContent = formatMoney(grandTotal);
+            document.getElementById('stat-customs-sub').textContent = formatNumber(totalCustoms);
+            document.getElementById('stat-clearance-sub').textContent = formatNumber(totalClearance);
+            document.getElementById('stat-received').textContent = formatMoney(totalReceived);
+            document.getElementById('stat-remaining').textContent = formatMoney(totalRemaining);
+            document.getElementById('stat-unpaid-count').textContent = unpaidCount;
+
+            const pct = grandTotal > 0 ? Math.min(100, Math.round((totalReceived / grandTotal) * 100)) : 0;
+            document.getElementById('collection-progress').style.width = pct + '%';
+        }
+
+        function populateTradersDropdowns() {
+            const uniqueTraders = [...new Set(transactions.map(t => t.traderName.trim()).filter(Boolean))].sort();
+
+            // 1. Datalist for Form Autocomplete
+            const datalist = document.getElementById('traders-datalist');
+            datalist.innerHTML = uniqueTraders.map(name => `<option value="${escapeHtml(name)}">`).join('');
+
+            // 2. Dashboard Filter Dropdown
+            const filterSelect = document.getElementById('filter-trader');
+            const currentFilter = filterSelect.value;
+            filterSelect.innerHTML = `<option value="ALL">جميع التجار / الشركات (${uniqueTraders.length})</option>` +
+                uniqueTraders.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+            if (uniqueTraders.includes(currentFilter)) filterSelect.value = currentFilter;
+
+            // 3. Statement Trader Dropdown
+            const stmtSelect = document.getElementById('statement-trader-select');
+            const currentStmt = stmtSelect.value;
+            stmtSelect.innerHTML = `<option value="">-- اختر اسم التاجر / الشركة (${uniqueTraders.length}) --</option>` +
+                uniqueTraders.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+            if (uniqueTraders.includes(currentStmt)) stmtSelect.value = currentStmt;
+        }
+
+        function renderTransactions() {
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+            const traderFilter = document.getElementById('filter-trader').value;
+            const statusFilter = document.getElementById('filter-status').value;
+
+            const filtered = transactions.filter(tx => {
+                const matchesSearch = !searchQuery ||
+                    tx.containerNumber.toLowerCase().includes(searchQuery) ||
+                    tx.traderName.toLowerCase().includes(searchQuery) ||
+                    tx.statementDate.includes(searchQuery) ||
+                    (tx.notes && tx.notes.toLowerCase().includes(searchQuery));
+
+                const matchesTrader = traderFilter === 'ALL' || tx.traderName === traderFilter;
+                const matchesStatus = statusFilter === 'ALL' ||
+                    (statusFilter === 'PAID' && tx.remainingAmount <= 0) ||
+                    (statusFilter === 'UNPAID' && tx.remainingAmount > 0);
+
+                return matchesSearch && matchesTrader && matchesStatus;
+            });
+
+            document.getElementById('filtered-badge').textContent = `${filtered.length} سجل`;
+
+            const tableBody = document.getElementById('transactions-table-body');
+            const cardsBody = document.getElementById('transactions-cards-body');
+            const emptyState = document.getElementById('empty-state');
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = '';
+                cardsBody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            // Render Desktop Table Rows
+            tableBody.innerHTML = filtered.map(tx => {
+                const isPaid = tx.remainingAmount <= 0;
+                return `
+                <tr class="hover:bg-emerald-900/40 transition-colors">
+                    <td class="py-3.5 px-4 font-mono font-bold text-amber-400">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full ${isPaid ? 'bg-emerald-400' : 'bg-rose-500'}"></span>
+                            ${escapeHtml(tx.containerNumber)}
+                        </div>
+                        ${tx.notes ? `<div class="text-[11px] font-sans font-normal text-emerald-400/80 mt-0.5 truncate max-w-[180px]" title="${escapeHtml(tx.notes)}">${escapeHtml(tx.notes)}</div>` : ''}
+                    </td>
+                    <td class="py-3.5 px-4 font-bold text-white">
+                        <button onclick="openTraderStatementDirect('${escapeJs(tx.traderName)}')" class="hover:text-amber-400 hover:underline text-right">
+                            ${escapeHtml(tx.traderName)}
+                        </button>
+                    </td>
+                    <td class="py-3.5 px-4 text-center font-mono">
+                        <span class="bg-emerald-950 px-2.5 py-1 rounded-lg border border-emerald-800 text-xs font-bold">${tx.containerCount}</span>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-emerald-200">${formatNumber(tx.customsFee)}</td>
+                    <td class="py-3.5 px-4 font-mono text-emerald-200">${formatNumber(tx.clearanceFee)}</td>
+                    <td class="py-3.5 px-4 font-mono font-extrabold text-white">${formatMoney(tx.totalAmount)}</td>
+                    <td class="py-3.5 px-4 font-mono font-bold text-emerald-400">${formatMoney(tx.receivedAmount)}</td>
+                    <td class="py-3.5 px-4 font-mono font-extrabold ${isPaid ? 'text-emerald-400' : 'text-rose-400'}">
+                        ${isPaid ? '<span class="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-md text-xs font-sans">خالص</span>' : formatMoney(tx.remainingAmount)}
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-emerald-300">${tx.statementDate}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="flex items-center justify-center gap-1.5">
+                            ${!isPaid ? `
+                            <button onclick="openPaymentModal('${tx.id}')" class="p-2 rounded-lg bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white transition-colors" title="تسديد دفعة">
+                                <i class="fa-solid fa-hand-holding-dollar"></i>
+                            </button>` : ''}
+                            <button onclick="shareSingleTxWhatsApp('${tx.id}')" class="p-2 rounded-lg bg-emerald-800/70 hover:bg-emerald-600 text-emerald-300 hover:text-white transition-colors" title="مشاركة واتساب">
+                                <i class="fa-brands fa-whatsapp"></i>
+                            </button>
+                            <button onclick="editTransaction('${tx.id}')" class="p-2 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-emerald-950 transition-colors" title="تعديل">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="confirmDeleteTx('${tx.id}')" class="p-2 rounded-lg bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white transition-colors" title="حذف">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            // Render Mobile Cards
+            cardsBody.innerHTML = filtered.map(tx => {
+                const isPaid = tx.remainingAmount <= 0;
+                return `
+                <div class="p-4 space-y-3 hover:bg-emerald-900/20 transition-colors">
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-extrabold text-base text-amber-400 tracking-wide">${escapeHtml(tx.containerNumber)}</span>
+                                <span class="text-[11px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-800 font-mono">×${tx.containerCount}</span>
+                            </div>
+                            <button onclick="openTraderStatementDirect('${escapeJs(tx.traderName)}')" class="text-sm font-bold text-white mt-1 flex items-center gap-1.5 hover:text-amber-400">
+                                <i class="fa-solid fa-user-tie text-emerald-400 text-xs"></i>
+                                ${escapeHtml(tx.traderName)}
+                            </button>
+                        </div>
+                        <div class="text-left">
+                            <span class="inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold ${isPaid ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">
+                                ${isPaid ? 'مدفوع بالكامل' : 'متبقي بذمته'}
+                            </span>
+                            <div class="text-[11px] font-mono text-emerald-400 mt-1">${tx.statementDate}</div>
+                        </div>
+                    </div>
+
+                    <!-- Financial Breakdown Grid -->
+                    <div class="grid grid-cols-3 gap-2 bg-emerald-950/80 p-2.5 rounded-xl border border-emerald-800/80 text-xs">
+                        <div>
+                            <span class="text-emerald-400 block text-[10px]">الكمرك + التخليص</span>
+                            <span class="font-mono font-bold text-white">${formatNumber(tx.totalAmount)}</span>
+                            <span class="block text-[10px] text-emerald-500 font-mono">(${formatNumber(tx.customsFee)} + ${formatNumber(tx.clearanceFee)})</span>
+                        </div>
+                        <div>
+                            <span class="text-emerald-400 block text-[10px]">الواصل</span>
+                            <span class="font-mono font-bold text-emerald-400">${formatMoney(tx.receivedAmount)}</span>
+                        </div>
+                        <div>
+                            <span class="text-emerald-400 block text-[10px]">المتبقي</span>
+                            <span class="font-mono font-extrabold ${isPaid ? 'text-emerald-400' : 'text-rose-400'}">${formatMoney(tx.remainingAmount)}</span>
+                        </div>
+                    </div>
+
+                    ${tx.notes ? `<p class="text-[11px] text-emerald-300/90 bg-emerald-900/40 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-note-sticky text-amber-400 ml-1"></i> ${escapeHtml(tx.notes)}</p>` : ''}
+
+                    <!-- Mobile Action Buttons -->
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        ${!isPaid ? `
+                        <button onclick="openPaymentModal('${tx.id}')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-hand-holding-dollar"></i> تسديد دفعة
+                        </button>` : ''}
+                        <button onclick="shareSingleTxWhatsApp('${tx.id}')" class="py-2 px-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-300 border border-emerald-700 text-xs font-bold flex items-center gap-1">
+                            <i class="fa-brands fa-whatsapp text-sm"></i> واتساب
+                        </button>
+                        <button onclick="editTransaction('${tx.id}')" class="py-2 px-3 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button onclick="confirmDeleteTx('${tx.id}')" class="py-2 px-3 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // --- 10. TRADER STATEMENT & WHATSAPP SHARING ---
+        function openTraderStatementDirect(traderName) {
+            switchTab('statement');
+            const select = document.getElementById('statement-trader-select');
+            select.value = traderName;
+            renderTraderStatement();
+        }
+
+        function renderTraderStatement() {
+            const traderName = document.getElementById('statement-trader-select').value;
+            const docEl = document.getElementById('statement-document');
+            const actionsEl = document.getElementById('statement-actions');
+            const placeholderEl = document.getElementById('statement-placeholder');
+
+            if (!traderName) {
+                docEl.classList.add('hidden');
+                actionsEl.classList.add('hidden');
+                placeholderEl.classList.remove('hidden');
+                return;
+            }
+
+            const traderTxs = transactions.filter(t => t.traderName === traderName);
+            
+            docEl.classList.remove('hidden');
+            actionsEl.classList.remove('hidden');
+            placeholderEl.classList.add('hidden');
+
+            document.getElementById('stmt-trader-title').textContent = traderName;
+            document.getElementById('stmt-issue-date').textContent = new Date().toISOString().split('T')[0];
+
+            let sumContainers = 0, sumCustoms = 0, sumClearance = 0, sumTotal = 0, sumReceived = 0, sumRemaining = 0;
+
+            const tbody = document.getElementById('stmt-table-body');
+            tbody.innerHTML = traderTxs.map((tx, index) => {
+                sumContainers += Number(tx.containerCount) || 1;
+                sumCustoms += Number(tx.customsFee) || 0;
+                sumClearance += Number(tx.clearanceFee) || 0;
+                sumTotal += Number(tx.totalAmount) || 0;
+                sumReceived += Number(tx.receivedAmount) || 0;
+                sumRemaining += Number(tx.remainingAmount) || 0;
+
+                return `
+                <tr class="hover:bg-emerald-900/30">
+                    <td class="py-2.5 px-3 font-mono text-xs">${index + 1}</td>
+                    <td class="py-2.5 px-3 font-mono text-xs">${tx.statementDate}</td>
+                    <td class="py-2.5 px-3 font-mono font-bold text-amber-400">${escapeHtml(tx.containerNumber)}</td>
+                    <td class="py-2.5 px-3 text-center font-mono">${tx.containerCount}</td>
+                    <td class="py-2.5 px-3 font-mono">${formatNumber(tx.customsFee)}</td>
+                    <td class="py-2.5 px-3 font-mono">${formatNumber(tx.clearanceFee)}</td>
+                    <td class="py-2.5 px-3 font-mono font-bold">${formatNumber(tx.totalAmount)}</td>
+                    <td class="py-2.5 px-3 font-mono text-emerald-400">${formatNumber(tx.receivedAmount)}</td>
+                    <td class="py-2.5 px-3 font-mono font-bold ${tx.remainingAmount > 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatNumber(tx.remainingAmount)}</td>
+                    <td class="py-2.5 px-3 text-xs text-emerald-300">${escapeHtml(tx.notes || '-')}</td>
+                </tr>`;
+            }).join('');
+
+            document.getElementById('stmt-containers-count').textContent = sumContainers;
+            document.getElementById('stmt-total-amount').textContent = formatMoney(sumTotal);
+            document.getElementById('stmt-received-amount').textContent = formatMoney(sumReceived);
+            document.getElementById('stmt-remaining-amount').textContent = formatMoney(sumRemaining);
+
+            document.getElementById('stmt-foot-count').textContent = sumContainers;
+            document.getElementById('stmt-foot-customs').textContent = formatNumber(sumCustoms);
+            document.getElementById('stmt-foot-clearance').textContent = formatNumber(sumClearance);
+            document.getElementById('stmt-foot-total').textContent = formatMoney(sumTotal);
+            document.getElementById('stmt-foot-received').textContent = formatMoney(sumReceived);
+            document.getElementById('stmt-foot-remaining').textContent = formatMoney(sumRemaining);
+        }
+
+        function shareSingleTxWhatsApp(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            const text = `*إيصال تخليص جمركي وحاويات* 🚢\n` +
+                `━━━━━━━━━━━━━━━━━━━━\n` +
+                `👤 *التاجر:* ${tx.traderName}\n` +
+                `📦 *رقم الحاوية:* ${tx.containerNumber} (العدد: ${tx.containerCount})\n` +
+                `📅 *التاريخ:* ${tx.statementDate}\n` +
+                `────────────────────\n` +
+                `🏛️ *رسوم الكمرك:* ${formatMoney(tx.customsFee)}\n` +
+                `📋 *مبلغ التخليص:* ${formatMoney(tx.clearanceFee)}\n` +
+                `💰 *المجموع الكلي:* ${formatMoney(tx.totalAmount)}\n` +
+                `✅ *المبلغ الواصل:* ${formatMoney(tx.receivedAmount)}\n` +
+                `⏳ *المتبقي بذمتكم:* ${formatMoney(tx.remainingAmount)}\n` +
+                (tx.notes ? `📝 *ملاحظات:* ${tx.notes}\n` : '') +
+                `━━━━━━━━━━━━━━━━━━━━`;
+
+            const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+            window.open(url, '_blank');
+        }
+
+        function shareStatementWhatsApp() {
+            const traderName = document.getElementById('statement-trader-select').value;
+            if (!traderName) return;
+
+            const traderTxs = transactions.filter(t => t.traderName === traderName);
+            let sumContainers = 0, sumTotal = 0, sumReceived = 0, sumRemaining = 0;
+
+            let itemsList = traderTxs.map((tx, i) => {
+                sumContainers += Number(tx.containerCount) || 1;
+                sumTotal += Number(tx.totalAmount) || 0;
+                sumReceived += Number(tx.receivedAmount) || 0;
+                sumRemaining += Number(tx.remainingAmount) || 0;
+                return `${i + 1}. حاوية *${tx.containerNumber}* (${tx.statementDate})\n   المجموع: ${formatNumber(tx.totalAmount)} | الواصل: ${formatNumber(tx.receivedAmount)} | المتبقي: *${formatNumber(tx.remainingAmount)}*`;
+            }).join('\n');
+
+            const message = `*كشف حساب تخليص جمركي وحاويات* 🚢\n` +
+                `━━━━━━━━━━━━━━━━━━━━\n` +
+                `👤 *السيد / شركة:* ${traderName}\n` +
+                `📅 *تاريخ الكشف:* ${new Date().toISOString().split('T')[0]}\n` +
+                `📦 *إجمالي الحاويات:* ${sumContainers}\n` +
+                `━━━━━━━━━━━━━━━━━━━━\n` +
+                `*تفاصيل الحاويات:*\n${itemsList}\n` +
+                `━━━━━━━━━━━━━━━━━━━━\n` +
+                `💰 *إجمالي المستحقات:* ${formatMoney(sumTotal)}\n` +
+                `✅ *إجمالي الواصل:* ${formatMoney(sumReceived)}\n` +
+                `⚠️ *الرصيد المتبقي النهائي:* ${formatMoney(sumRemaining)}\n` +
+                `━━━━━━━━━━━━━━━━━━━━`;
+
+            const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+            window.open(url, '_blank');
+        }
+
+        // --- 11. BACKUP EXPORT / IMPORT ---
+        function exportJSON() {
+            if (transactions.length === 0) {
+                showToast('لا توجد بيانات لتصديرها', 'error');
+                return;
+            }
+            const dataStr = JSON.stringify({
+                app: 'KumrukPro',
+                version: 1,
+                currency: currentCurrency,
+                exportedAt: new Date().toISOString(),
+                transactions
+            }, null, 2);
+
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `KumrukPro_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تحميل ملف النسخة الاحتياطية (JSON)', 'success');
+        }
+
+        function exportCSV() {
+            if (transactions.length === 0) {
+                showToast('لا توجد بيانات لتصديرها', 'error');
+                return;
+            }
+            // Add BOM for proper Arabic display in Excel
+            const BOM = '\uFEFF';
+            const headers = ['رقم الحاوية', 'اسم التاجر', 'عدد الحاويات', 'مبلغ الكمرك', 'مبلغ التخليص', 'المجموع الكلي', 'المبلغ الواصل', 'المتبقي', 'التاريخ', 'ملاحظات'];
+            const rows = transactions.map(tx => [
+                tx.containerNumber,
+                `"${(tx.traderName || '').replace(/"/g, '""')}"`,
+                tx.containerCount,
+                tx.customsFee,
+                tx.clearanceFee,
+                tx.totalAmount,
+                tx.receivedAmount,
+                tx.remainingAmount,
+                tx.statementDate,
+                `"${(tx.notes || '').replace(/"/g, '""')}"`
+            ].join(','));
+
+            const csvContent = BOM + headers.join(',') + '\n' + rows.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `KumrukPro_Report_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير ملف الإكسل (CSV) بنجاح', 'success');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const importedTxs = Array.isArray(parsed) ? parsed : parsed.transactions;
+                    if (!Array.isArray(importedTxs)) {
+                        throw new Error('Invalid format');
+                    }
+                    transactions = importedTxs;
+                    if (parsed.currency) {
+                        currentCurrency = parsed.currency;
+                        localStorage.setItem(CURRENCY_KEY, currentCurrency);
+                        document.getElementById('currency-selector').value = currentCurrency;
+                    }
+                    saveData();
+                    updateAllUI();
+                    showToast(`تم استيراد ${transactions.length} معاملة بنجاح!`, 'success');
+                    switchTab('dashboard');
+                } catch (err) {
+                    showToast('ملف النسخة الاحتياطية غير صالح', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function loadSampleData() {
+            const today = new Date().toISOString().split('T')[0];
+            const samples = [
+                {
+                    id: 'tx_' + Date.now() + '_a',
+                    containerNumber: 'TCLU9084122',
+                    traderName: 'شركة الرافدين للتجارة العامة',
+                    containerCount: 2,
+                    customsFee: 2100000,
+                    clearanceFee: 500000,
+                    totalAmount: 2600000,
+                    receivedAmount: 2000000,
+                    remainingAmount: 600000,
+                    statementDate: today,
+                    notes: 'حاويات 40 قدم - أجهزة كهربائية'
+                },
+                {
+                    id: 'tx_' + Date.now() + '_b',
+                    containerNumber: 'MSKU3391045',
+                    traderName: 'مجموعة البصرة التجارية',
+                    containerCount: 1,
+                    customsFee: 950000,
+                    clearanceFee: 250000,
+                    totalAmount: 1200000,
+                    receivedAmount: 0,
+                    remainingAmount: 1200000,
+                    statementDate: today,
+                    notes: 'آجل لحين وصول البضاعة للمخزن'
+                }
+            ];
+            transactions = [...samples, ...transactions];
+            saveData();
+            updateAllUI();
+            showToast('تمت إضافة بيانات تجريبية بنجاح', 'success');
+            switchTab('dashboard');
+        }
+
+        // --- 12. UTILITIES (TOASTS & XSS ESCAPING) ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-900 border-emerald-400 text-white',
+                error: 'bg-rose-950 border-rose-500 text-rose-100',
+                info: 'bg-emerald-950 border-amber-400 text-amber-100'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                info: 'fa-circle-info text-amber-400'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-bold transition-all transform translate-y-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span>${escapeHtml(message)}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function escapeJs(str) {
+            if (!str) return '';
+            return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+    </script>
+</body>
+</html>
