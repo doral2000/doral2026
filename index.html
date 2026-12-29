@@ -1,98 +1,988 @@
-const STORAGE_KEY = 'kumruk_pro_v2_data';
-const CURRENCY_KEY = 'kumruk_pro_currency';
-const LEGACY_KEYS = [
-  'kumruk_pro_data',
-  'kumruk_pro_v1_data',
-  'kumruk_records',
-  'records',
-  'data'
-];
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>كمرك برو | نظام إدارة التخليص الجمركي والحاويات</title>
+  <meta name="theme-color" content="#064e3b" />
+  <style>
+    :root {
+      --bg: #071713;
+      --card: #0c241e;
+      --card-2: #103028;
+      --border: #1e4d41;
+      --text: #ecfdf5;
+      --muted: #93c5b8;
+      --gold: #f59e0b;
+      --gold-hover: #d97706;
+      --emerald: #10b981;
+      --danger: #ef4444;
+      --blue: #3b82f6;
+      --radius: 12px;
+    }
 
-function normalizeLegacyRecord(item, index) {
-  const company = item.company || item.companyName || item.شركة || item.اسم_الشركة || '';
-  const trader = item.trader || item.traderName || item.merchant || item.تاجر || item.اسم_التاجر || company || '';
-  const containerNo = item.containerNo || item.container || item.رقم_الحاوية || '';
-  const count = Number(item.count ?? item.containerCount ?? item.عدد ?? 1) || 1;
-  const customs = Number(item.customs ?? item.customsAmount ?? item.الكمرك ?? 0) || 0;
-  const clearance = Number(item.clearance ?? item.clearanceAmount ?? item.التخليص ?? 0) || 0;
-  const calcMode = item.calcMode === 'per_container' ? 'per_container' : 'total';
-  const date = item.date || item.recordDate || item.التاريخ || new Date().toISOString().split('T')[0];
-  const notes = item.notes || item.note || item.ملاحظات || '';
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 50px; }
 
-  let payments = Array.isArray(item.payments) ? item.payments : [];
-  const legacyPaid = Number(item.paid ?? item.paidAmount ?? item.واصل ?? 0) || 0;
-  if (payments.length === 0 && legacyPaid > 0) {
-    payments = [{
-      id: `legacy_pay_${Date.now()}_${index}`,
-      amount: legacyPaid,
-      from: company || trader || 'دفعة سابقة',
-      date,
-      note: 'مرحّل من النسخة السابقة'
-    }];
-  }
+    .container { max-width: 1200px; margin: 0 auto; padding: 16px; }
 
-  return {
-    id: String(item.id || `legacy_${Date.now()}_${index}`),
-    company,
-    trader,
-    containerNo,
-    count,
-    customs,
-    clearance,
-    calcMode,
-    date,
-    notes,
-    payments
-  };
-}
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #064e3b, #0c241e);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand h1 { font-size: 1.4rem; color: var(--gold); margin-bottom: 4px; }
+    .brand p { font-size: 0.85rem; color: var(--muted); }
 
-function loadRecordsWithMigration() {
-  const currentRaw = localStorage.getItem(STORAGE_KEY);
-  if (currentRaw) {
-    try {
-      const parsed = JSON.parse(currentRaw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map(normalizeLegacyRecord);
+    .nav-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--gold); color: #111; }
+    .btn-primary:hover { background: var(--gold-hover); }
+    .btn-emerald { background: var(--emerald); color: #052e16; }
+    .btn-emerald:hover { filter: brightness(1.08); }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: var(--card-2); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .stat-card .label { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .stat-card .value { font-size: 1.4rem; font-weight: 700; color: var(--text); }
+    .stat-card.gold .value { color: var(--gold); }
+    .stat-card.emerald .value { color: var(--emerald); }
+    .stat-card.danger .value { color: #f87171; }
+
+    /* Tabs / Views */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .panel h2 { font-size: 1.1rem; color: var(--gold); margin-bottom: 14px; }
+    .hidden { display: none !important; }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.85rem; color: var(--muted); }
+    input, select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--gold); }
+
+    /* Filters */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .filters input { flex: 1; min-width: 220px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 8px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    th { background: var(--card-2); color: var(--gold); font-weight: 700; }
+    tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+    .badge {
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-paid { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid #10b981; }
+    .badge-partial { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid #f59e0b; }
+    .badge-unpaid { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid #ef4444; }
+    .actions-cell { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .modal-header h3 { color: var(--gold); font-size: 1.15rem; }
+
+    /* Print Header (Hidden on screen) */
+    .print-only-title { display: none; }
+
+    /* PRINT STYLES - Clean, High Contrast, Only "حسابات" */
+    @media print {
+      @page { margin: 12mm; }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
       }
-    } catch (_) {}
-  }
-
-  for (const key of LEGACY_KEYS) {
-    const raw = localStorage.getItem(key);
-    if (!raw) continue;
-    try {
-      const parsed = JSON.parse(raw);
-      const list = Array.isArray(parsed)
-        ? parsed
-        : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
-
-      if (list && list.length > 0) {
-        const migrated = list.map(normalizeLegacyRecord);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
+      header, .nav-btns, .no-print, .filters, .actions-cell, .modal-backdrop {
+        display: none !important;
       }
-    } catch (_) {}
-  }
-
-  // فحص احتياطي لأي مفتاح آخر في localStorage يحتوي مصفوفة سجلات
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (!key || key === STORAGE_KEY || key === CURRENCY_KEY) continue;
-    try {
-      const parsed = JSON.parse(localStorage.getItem(key));
-      const list = Array.isArray(parsed)
-        ? parsed
-        : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
-      if (list && list.length > 0 && (list[0].containerNo || list[0].trader || list[0].customs !== undefined)) {
-        const migrated = list.map(normalizeLegacyRecord);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
+      .container { max-width: 100% !important; padding: 0 !important; }
+      .print-only-title {
+        display: block !important;
+        text-align: center !important;
+        font-size: 28px !important;
+        font-weight: 900 !important;
+        color: #000000 !important;
+        margin-bottom: 16px !important;
+        padding-bottom: 8px !important;
+        border-bottom: 3px solid #000000 !important;
+        letter-spacing: 1px;
       }
-    } catch (_) {}
-  }
+      .panel, .stat-card {
+        background: #ffffff !important;
+        border: 2px solid #000000 !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        margin-bottom: 12px !important;
+        padding: 10px !important;
+      }
+      .panel h2 { color: #000000 !important; font-weight: 800 !important; }
+      .stat-card .label, .stat-card .value { color: #000000 !important; font-weight: 800 !important; }
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 12px !important;
+      }
+      th, td {
+        border: 2px solid #000000 !important;
+        color: #000000 !important;
+        padding: 6px !important;
+        font-weight: 700 !important;
+      }
+      th {
+        background: #e5e7eb !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .badge {
+        border: 1.5px solid #000000 !important;
+        color: #000000 !important;
+        background: #f3f4f6 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Print Title ONLY -->
+    <div class="print-only-title">حسابات</div>
 
-  return [];
-}
+    <!-- Screen Header -->
+    <header class="no-print">
+      <div class="brand">
+        <h1>كمرك برو</h1>
+        <p>نظام إدارة التخليص الجمركي والحاويات</p>
+      </div>
+      <div class="nav-btns">
+        <button class="btn-primary" onclick="showTab('main')">الرئيسية والسجل</button>
+        <button class="btn-emerald" onclick="showTab('add')">+ إضافة حاوية</button>
+        <button class="btn-outline" onclick="showTab('statement')">كشف حساب تاجر/شركة</button>
+        <button class="btn-outline" onclick="showTab('backup')">النسخ الاحتياطي</button>
+        <button class="btn-blue" onclick="window.print()">طباعة</button>
+      </div>
+    </header>
 
-let records = loadRecordsWithMigration();
-let currency = localStorage.getItem(CURRENCY_KEY) || 'د.ع';
+    <!-- Stats -->
+    <section class="stats" id="statsSection">
+      <div class="stat-card">
+        <div class="label">إجمالي الحاويات</div>
+        <div class="value" id="statContainers">0</div>
+      </div>
+      <div class="stat-card gold">
+        <div class="label">إجمالي الكمرك والتخليص</div>
+        <div class="value" id="statTotal">0 د.ع</div>
+      </div>
+      <div class="stat-card emerald">
+        <div class="label">إجمالي الواصل</div>
+        <div class="value" id="statPaid">0 د.ع</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="label">المتبقي بذمة التجار</div>
+        <div class="value" id="statRemaining">0 د.ع</div>
+      </div>
+    </section>
+
+    <!-- Main List Tab -->
+    <section id="tab-main" class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h2>سجل الحاويات والمعاملات</h2>
+        <select id="currencySelect" class="no-print" onchange="changeCurrency(this.value)">
+          <option value="د.ع">دينار عراقي (د.ع)</option>
+          <option value="$">دولار أمريكي ($)</option>
+          <option value="ر.س">ريال سعودي (ر.س)</option>
+          <option value="د.إ">درهم إماراتي (د.إ)</option>
+        </select>
+      </div>
+
+      <div class="filters no-print">
+        <input type="text" id="searchInput" placeholder="بحث برقم الحاوية، اسم الشركة، اسم التاجر، أو التاريخ..." oninput="renderTable()" />
+        <select id="statusFilter" onchange="renderTable()">
+          <option value="all">جميع الحالات</option>
+          <option value="paid">مسدد بالكامل</option>
+          <option value="partial">مسدد جزئياً</option>
+          <option value="unpaid">غير مسدد</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>رقم الحاوية</th>
+              <th>اسم الشركة</th>
+              <th>اسم التاجر</th>
+              <th>العدد</th>
+              <th>الكمرك</th>
+              <th>التخليص</th>
+              <th>المجموع</th>
+              <th>الواصل</th>
+              <th>المتبقي</th>
+              <th>التاريخ</th>
+              <th>الحالة</th>
+              <th class="no-print">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Add Record Tab -->
+    <section id="tab-add" class="panel hidden no-print">
+      <h2 id="formTitle">إضافة حاوية / معاملة جديدة</h2>
+      <form id="recordForm" onsubmit="saveRecord(event)">
+        <input type="hidden" id="editId" />
+        <div class="form-grid">
+          <div class="field">
+            <label>اسم الشركة *</label>
+            <input type="text" id="companyName" required placeholder="مثال: شركة الديم العالي" />
+          </div>
+          <div class="field">
+            <label>اسم التاجر *</label>
+            <input type="text" id="traderName" required placeholder="مثال: علي البطاط" />
+          </div>
+          <div class="field">
+            <label>رقم الحاوية *</label>
+            <input type="text" id="containerNo" required placeholder="مثال: MSDU5174181" />
+          </div>
+          <div class="field">
+            <label>عدد الحاويات</label>
+            <input type="number" id="containerCount" min="1" value="1" required />
+          </div>
+          <div class="field">
+            <label>مبلغ الكمرك</label>
+            <input type="number" id="customsAmount" min="0" value="0" required />
+          </div>
+          <div class="field">
+            <label>مبلغ التخليص</label>
+            <input type="number" id="clearanceAmount" min="0" value="0" required />
+          </div>
+          <div class="field">
+            <label>طريقة الحساب</label>
+            <select id="calcMode">
+              <option value="total">المبلغ للمعاملة كاملة</option>
+              <option value="per_container">المبلغ لكل حاوية (× العدد)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>تاريخ المعاملة</label>
+            <input type="date" id="recordDate" required />
+          </div>
+          <div class="field">
+            <label>دفعة واصلة أولية (اختياري)</label>
+            <input type="number" id="initialPaid" min="0" value="0" />
+          </div>
+          <div class="field">
+            <label>ملاحظة</label>
+            <input type="text" id="notes" placeholder="اختياري..." />
+          </div>
+        </div>
+        <div style="margin-top:16px; display:flex; gap:10px;">
+          <button type="submit" class="btn-primary">حفظ المعاملة</button>
+          <button type="button" class="btn-outline" onclick="resetForm(); showTab('main')">إلغاء</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Statement Tab -->
+    <section id="tab-statement" class="panel hidden">
+      <div class="no-print" style="margin-bottom:14px;">
+        <h2>كشف حساب شركة / تاجر</h2>
+        <div class="filters">
+          <select id="statementTarget" onchange="renderStatement()">
+            <option value="">-- اختر شركة أو تاجر --</option>
+          </select>
+          <button class="btn-emerald" onclick="shareWhatsApp()">مشاركة عبر واتساب</button>
+          <button class="btn-blue" onclick="window.print()">طباعة الكشف</button>
+        </div>
+      </div>
+      <div id="statementContent"></div>
+    </section>
+
+    <!-- Backup Tab -->
+    <section id="tab-backup" class="panel hidden no-print">
+      <h2>النسخ الاحتياطي وإدارة البيانات</h2>
+      <p style="color:var(--muted); margin-bottom:14px; font-size:0.9rem;">
+        تُحفظ البيانات تلقائياً داخل هذا المتصفح. لنقل البيانات إلى الموبايل أو الاحتفاظ بنسخة أمان، استخدم التصدير والاستيراد أدناه.
+      </p>
+      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <button class="btn-primary" onclick="exportJSON()">تصدير نسخة احتياطية (JSON)</button>
+        <button class="btn-emerald" onclick="exportCSV()">تصدير Excel (CSV)</button>
+        <label class="btn btn-outline" style="cursor:pointer;">
+          استيراد نسخة (JSON)
+          <input type="file" accept=".json" onchange="importJSON(event)" style="display:none;" />
+        </label>
+        <button class="btn-danger" onclick="clearAllData()">مسح جميع البيانات</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Payments Modal -->
+  <div id="paymentModal" class="modal-backdrop hidden no-print">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">سجل الدفعات الواصلة</h3>
+        <button class="btn-outline btn-sm" onclick="closePaymentModal()">إغلاق ✕</button>
+      </div>
+      <div id="modalSummary" style="margin-bottom:14px; font-size:0.92rem; line-height:1.8;"></div>
+
+      <form onsubmit="addPayment(event)" style="background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:14px;">
+        <div class="form-grid">
+          <div class="field">
+            <label>المبلغ الواصل *</label>
+            <input type="number" id="payAmount" min="1" required placeholder="أدخل المبلغ" />
+          </div>
+          <div class="field">
+            <label>الواصل من شركة / جهة *</label>
+            <input type="text" id="payFrom" required placeholder="اسم الشركة أو المرسل" />
+          </div>
+          <div class="field">
+            <label>تاريخ الوصل *</label>
+            <input type="date" id="payDate" required />
+          </div>
+          <div class="field">
+            <label>ملاحظة</label>
+            <input type="text" id="payNote" placeholder="مثال: حوالة / نقداً" />
+          </div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="submit" class="btn-emerald">+ تسجيل الواصل</button>
+          <button type="button" class="btn-primary" onclick="payFullFromModal()">توصيل المبلغ كامل</button>
+        </div>
+      </form>
+
+      <h4 style="color:var(--gold); margin-bottom:8px;">الدفعات المسجلة سابقاً</h4>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>الواصل من</th>
+              <th>المبلغ</th>
+              <th>ملاحظة</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody id="modalPaymentsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'kumruk_pro_v2_data';
+    const CURRENCY_KEY = 'kumruk_pro_currency';
+    const LEGACY_KEYS = [
+      'kumruk_pro_data',
+      'kumruk_pro_v1_data',
+      'kumruk_records',
+      'records',
+      'data'
+    ];
+
+    function normalizeLegacyRecord(item, index) {
+      const company = item.company || item.companyName || item.شركة || item.اسم_الشركة || '';
+      const trader = item.trader || item.traderName || item.merchant || item.تاجر || item.اسم_التاجر || company || '';
+      const containerNo = item.containerNo || item.container || item.رقم_الحاوية || '';
+      const count = Number(item.count ?? item.containerCount ?? item.عدد ?? 1) || 1;
+      const customs = Number(item.customs ?? item.customsAmount ?? item.الكمرك ?? 0) || 0;
+      const clearance = Number(item.clearance ?? item.clearanceAmount ?? item.التخليص ?? 0) || 0;
+      const calcMode = item.calcMode === 'per_container' ? 'per_container' : 'total';
+      const date = item.date || item.recordDate || item.التاريخ || new Date().toISOString().split('T')[0];
+      const notes = item.notes || item.note || item.ملاحظات || '';
+
+      let payments = Array.isArray(item.payments) ? item.payments : [];
+      const legacyPaid = Number(item.paid ?? item.paidAmount ?? item.واصل ?? 0) || 0;
+      if (payments.length === 0 && legacyPaid > 0) {
+        payments = [{
+          id: `legacy_pay_${Date.now()}_${index}`,
+          amount: legacyPaid,
+          from: company || trader || 'دفعة سابقة',
+          date,
+          note: 'مرحّل من النسخة السابقة'
+        }];
+      }
+
+      return {
+        id: String(item.id || `legacy_${Date.now()}_${index}`),
+        company,
+        trader,
+        containerNo,
+        count,
+        customs,
+        clearance,
+        calcMode,
+        date,
+        notes,
+        payments
+      };
+    }
+
+    function loadRecordsWithMigration() {
+      const currentRaw = localStorage.getItem(STORAGE_KEY);
+      if (currentRaw) {
+        try {
+          const parsed = JSON.parse(currentRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.map(normalizeLegacyRecord);
+          }
+        } catch (_) {}
+      }
+
+      for (const key of LEGACY_KEYS) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed)
+            ? parsed
+            : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
+
+          if (list && list.length > 0) {
+            const migrated = list.map(normalizeLegacyRecord);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        } catch (_) {}
+      }
+
+      // فحص احتياطي لأي مفتاح آخر في localStorage يحتوي مصفوفة سجلات
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || key === STORAGE_KEY || key === CURRENCY_KEY) continue;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key));
+          const list = Array.isArray(parsed)
+            ? parsed
+            : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
+          if (list && list.length > 0 && (list[0].containerNo || list[0].trader || list[0].customs !== undefined)) {
+            const migrated = list.map(normalizeLegacyRecord);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        } catch (_) {}
+      }
+
+      return [];
+    }
+
+    let records = loadRecordsWithMigration();
+    let currency = localStorage.getItem(CURRENCY_KEY) || 'د.ع';
+    let currentPaymentRecordId = null;
+
+    document.getElementById('currencySelect').value = currency;
+    document.getElementById('recordDate').value = new Date().toISOString().split('T')[0];
+
+    function fmt(num) {
+      return Number(num || 0).toLocaleString('en-US') + ' ' + currency;
+    }
+
+    function saveStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      renderAll();
+    }
+
+    function changeCurrency(val) {
+      currency = val;
+      localStorage.setItem(CURRENCY_KEY, val);
+      renderAll();
+    }
+
+    function showTab(tab) {
+      ['main', 'add', 'statement', 'backup'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      if (tab === 'statement') {
+        populateStatementSelect();
+        renderStatement();
+      }
+    }
+
+    function getTotal(r) {
+      const base = (Number(r.customs) || 0) + (Number(r.clearance) || 0);
+      return r.calcMode === 'per_container' ? base * (Number(r.count) || 1) : base;
+    }
+
+    function getPaid(r) {
+      if (!Array.isArray(r.payments)) r.payments = [];
+      return r.payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    }
+
+    function getRemaining(r) {
+      return Math.max(0, getTotal(r) - getPaid(r));
+    }
+
+    function resetForm() {
+      document.getElementById('recordForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('formTitle').textContent = 'إضافة حاوية / معاملة جديدة';
+      document.getElementById('recordDate').value = new Date().toISOString().split('T')[0];
+    }
+
+    function saveRecord(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const company = document.getElementById('companyName').value.trim();
+      const trader = document.getElementById('traderName').value.trim();
+      const containerNo = document.getElementById('containerNo').value.trim();
+      const count = Number(document.getElementById('containerCount').value) || 1;
+      const customs = Number(document.getElementById('customsAmount').value) || 0;
+      const clearance = Number(document.getElementById('clearanceAmount').value) || 0;
+      const calcMode = document.getElementById('calcMode').value;
+      const date = document.getElementById('recordDate').value;
+      const initialPaid = Number(document.getElementById('initialPaid').value) || 0;
+      const notes = document.getElementById('notes').value.trim();
+
+      if (editId) {
+        const idx = records.findIndex(r => r.id === editId);
+        if (idx !== -1) {
+          records[idx] = { ...records[idx], company, trader, containerNo, count, customs, clearance, calcMode, date, notes };
+        }
+      } else {
+        const payments = [];
+        if (initialPaid > 0) {
+          payments.push({
+            id: Date.now().toString() + '_p',
+            amount: initialPaid,
+            from: company || trader,
+            date: date,
+            note: 'دفعة أولية عند التسجيل'
+          });
+        }
+        records.unshift({
+          id: Date.now().toString(),
+          company,
+          trader,
+          containerNo,
+          count,
+          customs,
+          clearance,
+          calcMode,
+          date,
+          notes,
+          payments
+        });
+      }
+      resetForm();
+      saveStorage();
+      showTab('main');
+    }
+
+    function editRecord(id) {
+      const r = records.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('editId').value = r.id;
+      document.getElementById('companyName').value = r.company || '';
+      document.getElementById('traderName').value = r.trader || '';
+      document.getElementById('containerNo').value = r.containerNo || '';
+      document.getElementById('containerCount').value = r.count || 1;
+      document.getElementById('customsAmount').value = r.customs || 0;
+      document.getElementById('clearanceAmount').value = r.clearance || 0;
+      document.getElementById('calcMode').value = r.calcMode || 'total';
+      document.getElementById('recordDate').value = r.date || '';
+      document.getElementById('initialPaid').value = 0;
+      document.getElementById('notes').value = r.notes || '';
+      document.getElementById('formTitle').textContent = 'تعديل المعاملة';
+      showTab('add');
+    }
+
+    function deleteRecord(id) {
+      if (!confirm('هل أنت متأكد من حذف هذه المعاملة؟')) return;
+      records = records.filter(r => r.id !== id);
+      saveStorage();
+    }
+
+    function payFullQuick(id) {
+      const r = records.find(x => x.id === id);
+      if (!r) return;
+      const rem = getRemaining(r);
+      if (rem <= 0) {
+        alert('المبلغ مسدد بالكامل بالفعل.');
+        return;
+      }
+      if (!confirm(`هل تريد تسجيل واصل كامل بالمبلغ المتبقي (${fmt(rem)}) من شركة "${r.company}"؟`)) return;
+      if (!Array.isArray(r.payments)) r.payments = [];
+      r.payments.push({
+        id: Date.now().toString(),
+        amount: rem,
+        from: r.company || r.trader,
+        date: new Date().toISOString().split('T')[0],
+        note: 'توصيل المبلغ كامل'
+      });
+      saveStorage();
+    }
+
+    function openPaymentModal(id) {
+      currentPaymentRecordId = id;
+      const r = records.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('modalTitle').textContent = `سجل الواصل - حاوية ${r.containerNo}`;
+      document.getElementById('payFrom').value = r.company || r.trader || '';
+      document.getElementById('payDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('payAmount').value = '';
+      document.getElementById('payNote').value = '';
+      renderPaymentModal(r);
+      document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      currentPaymentRecordId = null;
+      document.getElementById('paymentModal').classList.add('hidden');
+    }
+
+    function renderPaymentModal(r) {
+      const total = getTotal(r);
+      const paid = getPaid(r);
+      const rem = getRemaining(r);
+      document.getElementById('modalSummary').innerHTML = `
+        <strong>الشركة:</strong> ${r.company || '-'} &nbsp;|&nbsp;
+        <strong>التاجر:</strong> ${r.trader || '-'}<br>
+        <strong>المجموع:</strong> ${fmt(total)} &nbsp;|&nbsp;
+        <strong style="color:#10b981;">الواصل:</strong> ${fmt(paid)} &nbsp;|&nbsp;
+        <strong style="color:#f87171;">المتبقي:</strong> ${fmt(rem)}
+      `;
+      const tbody = document.getElementById('modalPaymentsBody');
+      if (!r.payments || r.payments.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">لا توجد دفعات مسجلة بعد</td></tr>';
+        return;
+      }
+      tbody.innerHTML = r.payments.map(p => `
+        <tr>
+          <td>${p.date || '-'}</td>
+          <td>${p.from || '-'}</td>
+          <td>${fmt(p.amount)}</td>
+          <td>${p.note || '-'}</td>
+          <td><button class="btn-danger btn-sm" onclick="deletePayment('${r.id}', '${p.id}')">حذف</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function addPayment(e) {
+      e.preventDefault();
+      const r = records.find(x => x.id === currentPaymentRecordId);
+      if (!r) return;
+      const amount = Number(document.getElementById('payAmount').value) || 0;
+      const from = document.getElementById('payFrom').value.trim();
+      const date = document.getElementById('payDate').value;
+      const note = document.getElementById('payNote').value.trim();
+      if (amount <= 0) return;
+      if (!Array.isArray(r.payments)) r.payments = [];
+      r.payments.push({ id: Date.now().toString(), amount, from, date, note });
+      saveStorage();
+      renderPaymentModal(r);
+      document.getElementById('payAmount').value = '';
+      document.getElementById('payNote').value = '';
+    }
+
+    function payFullFromModal() {
+      const r = records.find(x => x.id === currentPaymentRecordId);
+      if (!r) return;
+      const rem = getRemaining(r);
+      if (rem <= 0) return alert('المبلغ مسدد بالكامل.');
+      const from = document.getElementById('payFrom').value.trim() || r.company || r.trader;
+      const date = document.getElementById('payDate').value || new Date().toISOString().split('T')[0];
+      r.payments.push({ id: Date.now().toString(), amount: rem, from, date, note: 'توصيل المبلغ كامل' });
+      saveStorage();
+      renderPaymentModal(r);
+    }
+
+    function deletePayment(recordId, payId) {
+      const r = records.find(x => x.id === recordId);
+      if (!r) return;
+      r.payments = r.payments.filter(p => p.id !== payId);
+      saveStorage();
+      renderPaymentModal(r);
+    }
+
+    function renderStats() {
+      let containers = 0, total = 0, paid = 0, remaining = 0;
+      records.forEach(r => {
+        containers += Number(r.count) || 0;
+        total += getTotal(r);
+        paid += getPaid(r);
+        remaining += getRemaining(r);
+      });
+      document.getElementById('statContainers').textContent = containers;
+      document.getElementById('statTotal').textContent = fmt(total);
+      document.getElementById('statPaid').textContent = fmt(paid);
+      document.getElementById('statRemaining').textContent = fmt(remaining);
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+      const tbody = document.getElementById('recordsBody');
+
+      const filtered = records.filter(r => {
+        const text = `${r.containerNo} ${r.company} ${r.trader} ${r.date}`.toLowerCase();
+        if (q && !text.includes(q)) return false;
+        const paid = getPaid(r);
+        const rem = getRemaining(r);
+        if (status === 'paid' && rem > 0) return false;
+        if (status === 'unpaid' && paid > 0) return false;
+        if (status === 'partial' && (paid === 0 || rem === 0)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" style="color:var(--muted);">لا توجد سجلات مطابقة</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const total = getTotal(r);
+        const paid = getPaid(r);
+        const rem = getRemaining(r);
+        let badge = '<span class="badge badge-unpaid">غير مسدد</span>';
+        if (rem === 0 && total > 0) badge = '<span class="badge badge-paid">مسدد بالكامل</span>';
+        else if (paid > 0) badge = '<span class="badge badge-partial">واصل جزئي</span>';
+
+        return `
+          <tr>
+            <td>${r.containerNo}</td>
+            <td>${r.company || '-'}</td>
+            <td>${r.trader || '-'}</td>
+            <td>${r.count}</td>
+            <td>${Number(r.customs).toLocaleString('en-US')}</td>
+            <td>${Number(r.clearance).toLocaleString('en-US')}</td>
+            <td>${fmt(total)}</td>
+            <td>${fmt(paid)}</td>
+            <td>${fmt(rem)}</td>
+            <td>${r.date}</td>
+            <td>${badge}</td>
+            <td class="no-print actions-cell">
+              <button class="btn-emerald btn-sm" onclick="openPaymentModal('${r.id}')">الواصل (${r.payments ? r.payments.length : 0})</button>
+              ${rem > 0 ? `<button class="btn-primary btn-sm" onclick="payFullQuick('${r.id}')">توصيل كامل</button>` : ''}
+              <button class="btn-outline btn-sm" onclick="editRecord('${r.id}')">تعديل</button>
+              <button class="btn-danger btn-sm" onclick="deleteRecord('${r.id}')">حذف</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function populateStatementSelect() {
+      const sel = document.getElementById('statementTarget');
+      const set = new Set();
+      records.forEach(r => {
+        if (r.company) set.add('شركة: ' + r.company);
+        if (r.trader) set.add('تاجر: ' + r.trader);
+      });
+      sel.innerHTML = '<option value="">-- اختر شركة أو تاجر --</option>' +
+        Array.from(set).map(v => `<option value="${v}">${v}</option>`).join('');
+    }
+
+    function renderStatement() {
+      const target = document.getElementById('statementTarget').value;
+      const box = document.getElementById('statementContent');
+      if (!target) {
+        box.innerHTML = '<p style="color:var(--muted);">اختر شركة أو تاجر لعرض الكشف.</p>';
+        return;
+      }
+      const isCompany = target.startsWith('شركة: ');
+      const name = target.replace(/^شركة: |^تاجر: /, '');
+      const list = records.filter(r => isCompany ? r.company === name : r.trader === name);
+
+      let total = 0, paid = 0, rem = 0;
+      list.forEach(r => { total += getTotal(r); paid += getPaid(r); rem += getRemaining(r); });
+
+      box.innerHTML = `
+        <div style="margin-bottom:12px; font-weight:700;">
+          ${target} &nbsp;|&nbsp; عدد المعاملات: ${list.length} &nbsp;|&nbsp; المجموع: ${fmt(total)} &nbsp;|&nbsp; الواصل: ${fmt(paid)} &nbsp;|&nbsp; المتبقي: ${fmt(rem)}
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الحاوية</th>
+                <th>الشركة</th>
+                <th>التاجر</th>
+                <th>التاريخ</th>
+                <th>المجموع</th>
+                <th>الواصل</th>
+                <th>المتبقي</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(r => `
+                <tr>
+                  <td>${r.containerNo}</td>
+                  <td>${r.company || '-'}</td>
+                  <td>${r.trader || '-'}</td>
+                  <td>${r.date}</td>
+                  <td>${fmt(getTotal(r))}</td>
+                  <td>${fmt(getPaid(r))}</td>
+                  <td>${fmt(getRemaining(r))}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function shareWhatsApp() {
+      const target = document.getElementById('statementTarget').value;
+      if (!target) return alert('اختر شركة أو تاجر أولاً.');
+      const isCompany = target.startsWith('شركة: ');
+      const name = target.replace(/^شركة: |^تاجر: /, '');
+      const list = records.filter(r => isCompany ? r.company === name : r.trader === name);
+      let total = 0, paid = 0, rem = 0;
+      list.forEach(r => { total += getTotal(r); paid += getPaid(r); rem += getRemaining(r); });
+      const msg = `حسابات\n${target}\nإجمالي المبلغ: ${fmt(total)}\nإجمالي الواصل: ${fmt(paid)}\nالمتبقي: ${fmt(rem)}\nعدد الحاويات: ${list.length}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'kumruk_backup_' + new Date().toISOString().split('T')[0] + '.json';
+      a.click();
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data)) {
+            records = data.map(normalizeLegacyRecord);
+            saveStorage();
+            alert('تم استيراد البيانات بنجاح.');
+          }
+        } catch {
+          alert('ملف غير صالح.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCSV() {
+      const headers = ['رقم الحاوية','اسم الشركة','اسم التاجر','العدد','الكمرك','التخليص','المجموع','الواصل','المتبقي','التاريخ'];
+      const rows = records.map(r => [
+        r.containerNo, r.company, r.trader, r.count, r.customs, r.clearance,
+        getTotal(r), getPaid(r), getRemaining(r), r.date
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows].map(row => row.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'hesabat_' + new Date().toISOString().split('T')[0] + '.csv';
+      a.click();
+    }
+
+    function clearAllData() {
+      if (!confirm('تحذير: سيتم مسح جميع السجلات نهائياً! هل أنت متأكد؟')) return;
+      records = [];
+      saveStorage();
+    }
+
+    function renderAll() {
+      renderStats();
+      renderTable();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
