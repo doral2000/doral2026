@@ -478,18 +478,29 @@
     ];
 
     function normalizeLegacyRecord(item, index) {
-      const company = item.company || item.companyName || item.شركة || item.اسم_الشركة || '';
-      const trader = item.trader || item.traderName || item.merchant || item.تاجر || item.اسم_التاجر || company || '';
-      const containerNo = item.containerNo || item.container || item.رقم_الحاوية || '';
+      const rawTrader = String(item.trader || item.traderName || item.merchant || item.تاجر || item.اسم_التاجر || '').trim();
+      let company = String(item.company || item.companyName || item.شركة || item.اسم_الشركة || '').trim();
+      let trader = rawTrader;
+
+      if (!company && rawTrader) {
+        const knownCompanies = ['ملاك الريان', 'رحله', 'استقامة', 'استقامه', 'حساب المسك', 'ملاك'];
+        const matched = knownCompanies.find(c => rawTrader === c || rawTrader.endsWith(' ' + c));
+        if (matched) {
+          company = matched;
+          trader = rawTrader === matched ? '' : rawTrader.slice(0, -matched.length).trim();
+        }
+      }
+
+      const containerNo = String(item.containerNo || item.containerNumber || item.container || item.رقم_الحاوية || '').trim();
       const count = Number(item.count ?? item.containerCount ?? item.عدد ?? 1) || 1;
-      const customs = Number(item.customs ?? item.customsAmount ?? item.الكمرك ?? 0) || 0;
-      const clearance = Number(item.clearance ?? item.clearanceAmount ?? item.التخليص ?? 0) || 0;
+      const customs = Number(item.customs ?? item.customsFee ?? item.customsAmount ?? item.الكمرك ?? 0) || 0;
+      const clearance = Number(item.clearance ?? item.clearanceFee ?? item.clearanceAmount ?? item.التخليص ?? 0) || 0;
       const calcMode = item.calcMode === 'per_container' ? 'per_container' : 'total';
-      const date = item.date || item.recordDate || item.التاريخ || new Date().toISOString().split('T')[0];
+      const date = item.date || item.statementDate || item.recordDate || item.التاريخ || new Date().toISOString().split('T')[0];
       const notes = item.notes || item.note || item.ملاحظات || '';
 
       let payments = Array.isArray(item.payments) ? item.payments : [];
-      const legacyPaid = Number(item.paid ?? item.paidAmount ?? item.واصل ?? 0) || 0;
+      const legacyPaid = Number(item.paid ?? item.receivedAmount ?? item.paidAmount ?? item.واصل ?? 0) || 0;
       if (payments.length === 0 && legacyPaid > 0) {
         payments = [{
           id: `legacy_pay_${Date.now()}_${index}`,
@@ -515,13 +526,21 @@
       };
     }
 
+    function extractRecordsFromParsed(parsed) {
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed && Array.isArray(parsed.transactions)) return parsed.transactions;
+      if (parsed && Array.isArray(parsed.records)) return parsed.records;
+      return null;
+    }
+
     function loadRecordsWithMigration() {
       const currentRaw = localStorage.getItem(STORAGE_KEY);
       if (currentRaw) {
         try {
           const parsed = JSON.parse(currentRaw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed.map(normalizeLegacyRecord);
+          const list = extractRecordsFromParsed(parsed);
+          if (list && list.length > 0) {
+            return list.map(normalizeLegacyRecord);
           }
         } catch (_) {}
       }
@@ -531,10 +550,7 @@
         if (!raw) continue;
         try {
           const parsed = JSON.parse(raw);
-          const list = Array.isArray(parsed)
-            ? parsed
-            : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
-
+          const list = extractRecordsFromParsed(parsed);
           if (list && list.length > 0) {
             const migrated = list.map(normalizeLegacyRecord);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
@@ -543,16 +559,13 @@
         } catch (_) {}
       }
 
-      // فحص احتياطي لأي مفتاح آخر في localStorage يحتوي مصفوفة سجلات
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (!key || key === STORAGE_KEY || key === CURRENCY_KEY) continue;
         try {
           const parsed = JSON.parse(localStorage.getItem(key));
-          const list = Array.isArray(parsed)
-            ? parsed
-            : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
-          if (list && list.length > 0 && (list[0].containerNo || list[0].trader || list[0].customs !== undefined)) {
+          const list = extractRecordsFromParsed(parsed);
+          if (list && list.length > 0 && (list[0].containerNo || list[0].containerNumber || list[0].trader || list[0].traderName || list[0].customs !== undefined || list[0].customsFee !== undefined)) {
             const migrated = list.map(normalizeLegacyRecord);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
             return migrated;
@@ -944,15 +957,25 @@
       const reader = new FileReader();
       reader.onload = ev => {
         try {
-          const data = JSON.parse(ev.target.result);
-          if (Array.isArray(data)) {
-            records = data.map(normalizeLegacyRecord);
-            saveStorage();
-            alert('تم استيراد البيانات بنجاح.');
+          const parsed = JSON.parse(ev.target.result);
+          const list = extractRecordsFromParsed(parsed);
+          if (!list) {
+            alert('ملف غير صالح: لم يتم العثور على معاملات.');
+            return;
           }
+          if (parsed && !Array.isArray(parsed) && parsed.currency) {
+            changeCurrency(parsed.currency);
+            document.getElementById('currencySelect').value = parsed.currency;
+          }
+          const imported = list.map(normalizeLegacyRecord);
+          const merge = records.length > 0 && confirm('يوجد بيانات حالية. هل تريد دمج الملف معها؟ (إلغاء = استبدال الكل)');
+          records = merge ? [...imported, ...records] : imported;
+          saveStorage();
+          alert(`تم استيراد ${imported.length} معاملة بنجاح.`);
         } catch {
           alert('ملف غير صالح.');
         }
+        e.target.value = '';
       };
       reader.readAsText(file);
     }
